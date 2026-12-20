@@ -1,4 +1,4 @@
-Game UI Studio Non-Commercial License v1.1
+Game UI Studio Non-Commercial License v1.2
 Copyright (c) 2026 KingDevatil and respective contributors. All rights not expressly granted are reserved.
 Original repository: https://github.com/KingDevatil/game-ui-studio
 
@@ -14,6 +14,9 @@ Platforms and partners have only the rights granted under their separate written
 
 2. Free use
 Subject to these terms, individuals may download, install, run, back up and privately modify the Materials worldwide, free of charge and non-exclusively, for personal non-commercial study, research, practice and creation. Installation in personal environments such as Codex and Antigravity is allowed. Personal practice results and non-commercial portfolios may be shown without including restricted Materials. This license is non-transferable and non-sublicensable. Retain copyright notices, this license and third-party notices in copies and modifications.
+
+2.1 Prohibition on use with Claude
+Use of the Materials with Anthropic Claude is prohibited for any purpose, including personal, educational, research and commercial use. This includes Claude.ai, Claude applications, Claude Code, the Claude API, and any third-party tool or service insofar as it uses a Claude model to process or run the Materials. Do not install, import, upload or paste the Materials into Claude, run them there, or route them to Claude as prompts, context, instructions or inputs. This prohibition also applies to excerpts and modified versions containing protected Materials, and to indirect use through an intermediary tool or API.
 
 3. Prior written permission for commercial use
 Free use excludes activity intended for commercial benefit, compensation or business operations, direct or indirect, regardless of actual revenue or publication. Examples include:

@@ -7,6 +7,8 @@
 >
 > 版权人保留所有权利。KingDevatil 可就其拥有或获授权的内容，自行在第三方商业平台上架、销售，或另行授权平台分发。此类上架不扩大其他用户的许可范围。
 >
+> **禁止在 Claude 中使用项目内容。** 适用于 Claude.ai、Claude Code、Claude API，以及通过第三方工具让 Claude 模型处理项目内容的情形，个人非商业使用也受此限制。
+>
 > [中文许可全文](LICENSE.zh-CN.md) · [English license](LICENSE) · [申请商业或分发授权](https://github.com/KingDevatil/game-ui-studio/issues/new?template=permission.md)
 >
 > 申请请说明用途、组件、期限及是否需要上架。请勿公开敏感信息。申请、署名或赞助均不代表已获授权。

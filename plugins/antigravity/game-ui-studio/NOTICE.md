@@ -6,5 +6,7 @@ Copyright © 2026 KingDevatil 及各贡献者。
 
 版权人保留所有权利。KingDevatil 可就其拥有或获授权的内容，自行在第三方商业平台上架、销售，或另行授权平台分发。此类上架不扩大其他用户的许可范围。
 
+禁止在 Claude 中使用项目内容，包括 Claude Code、Claude API 和通过第三方工具调用 Claude 模型的情形。详见非商业使用许可协议 v1.2 第 2.1 条。
+
 - [中文许可](LICENSE.zh-CN.md) · [English license](LICENSE)
 - [原始仓库](https://github.com/KingDevatil/game-ui-studio) · [申请授权](https://github.com/KingDevatil/game-ui-studio/issues/new?template=permission.md)
