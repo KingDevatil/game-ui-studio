@@ -1,0 +1,17 @@
+**/backups/
+**/dist/
+**/build-*/
+.sync.lock
+__pycache__/
+*.py[cod]
+*.log
+*.zip
+*.lnk
+.env*
+*.pem
+*.key
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+node_modules/

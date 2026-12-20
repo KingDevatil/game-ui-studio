@@ -1,0 +1,38 @@
+---
+name: layer-studio
+description: 把游戏 UI、网页、应用截图或插画拆成可独立编辑的图层，支持先生图再拆层、提取透明素材、拆分图素、按槽位重绘回贴、导出 PNG、SVG、OpenRaster 和交互预览。按宿主选择 Codex、Antigravity 或豆包工作。
+---
+
+# Layer Studio
+
+以本文件所在目录为根解析脚本与文档，实际执行时使用绝对脚本路径，素材和结果写入独立任务目录。按 UTF-8 读写 JSON。检查 Python 和 Pillow，不自动安装依赖。
+
+## 第一级：确定任务
+
+- 已有透明素材的拆表、回贴、合成、原像素裁切或纯几何文字重建只运行本地步骤，跳过工具路由。
+- 有平面图或要求先生图再拆层时保留原图，逐项标记原像素、生成式重建、新绘、原生文字或矢量。要求像素完全一致时仅使用可核实的原像素，说明遮挡限制。
+- 从零制作可编辑设计时可分层生成背景、主体与文字。先验证一个代表元素再扩展。
+
+## 第二级：选择图像工具
+
+仅在需要生成或编辑时读取一个匹配的路由文件。以用户指定且可用的方式优先，其次识别主会话宿主，再用实际工具签名核对。不能仅凭 image_gen 名称或安装目录判断。
+
+- Antigravity 主会话 → [Codex 委派或 Google 原生生成](routes/antigravity.md)，即使同时有原生生图工具也按此分支。
+- 豆包工作，或明确具备豆包的 request_list 和 image_edit URL 接口 → [豆包工具](routes/doubao/index.md)。
+- Codex 或具备相同 referenced_image_paths、transparent_background 接口的宿主 → [直接调用](routes/codex.md)。
+
+缺少所需能力时继续本地部分并说明缺口。歧义影响执行时才询问，禁止静默跨平台上传或换模型。单次请求仅提交一次，保存原始返回图、完整提示词和调用记录。路由返回本地文件、实际宽高、alpha 范围及来源，统一回到下面的流程。质量修订每元素最多两轮，仅重做有问题的部分。
+
+## 共用流程
+
+1. 查看输入和参考图，列出元素、遮挡、层序与编辑需求。按需读[游戏 UI](references/game-ui.md)或[普通 UI](references/ui-layers.md)。图像工具参数和批提限制以选中路由为准。
+2. 优先原位提取。仅需精确定位、新绘或发现漂移时，按[槽位规范](references/slot-placement.md)测量目标。原位对齐可直接拆分。Grounding、色键、残边处理、连通域和专项对比按需启用。背景补全须去除对应前景及阴影，保留光线与透视。主体保留归属阴影、孔洞和软边。烘焙文字从底图移除，重建文字注明替代字体与不确定内容。
+3. 在黑白底检查真透明、残边和缺件。按实际返回图写 regions.json，用相同 id 对应目标 slots.json。运行 python scripts/split_assets.py sheet.png regions.json --slots slots.json --out parts。无需回贴时省略 --slots。复用取 trim，整页合成取 full，核查 sprites.json 中的锚点与重采样。
+4. 可选工具均在 scripts 下。独立连通域用 sheet_split.py sheet.png 名称一,名称二 parts（可配 --slots，槽位 id 对应自动生成的 s0,s1,...），按输出核查对象对应，碎片、粘连或错排歧义时改用手工 regions。纯色底用 chroma_key.py input.png --out alpha.png 或 asset_post.py input.png trim.png，成对对比用 compare_assets.py pairs.json pairs.png（支持 --bg light|dark|checker）。参数查各脚本 --help。
+5. 按[数据格式](references/workflow.md)从底到顶写 manifest.json，素材路径相对清单。运行 python scripts/pack_layers.py manifest.json --out export，使用新目录。report.json 中 transparent_fraction 含半透明，fully_transparent_fraction 只计完全透明。
+6. 对照原图复核 composite.png、位置、比例和遮挡，打开 preview.html 拖动可见对象微调，重叠时从侧栏指定图层再拖，方向键微调、Ctrl+Z 撤销（预览黑白底切换仅作辅助检查，不替代独立素材核验）。保存 manifest-edited.json 到导出目录与 manifest.json 同级（或另存后配 `--base-dir <原导出目录>`），再运行打包命令输出到另一新目录以更新 PNG 和 ORA。交付 PNG、design.svg、design.ora、预览、清单、报告与素材路径，注明来源、偏差、调用次数和未验证项。SVG 图片仍是位图，ORA 全为栅格，预览不自动保存，导出的 JSON 需配套素材。不要承诺 PSD 或未测试的软件兼容性。
+
+## 下游交接（按需）
+
+- 交接交互原型（如 `interactive-prototype-studio`）：优先提供 `trim/` 紧裁素材与 `sprites.json`（`content_bbox` / `canvas_bbox`）防止透明留白变形；`full/` 仅用于整画布叠放。
+- 交接视觉回归（如 `ui-reference-regression`）：保留原始效果图作参考图，连同当前输出路径与交互状态一并交接。链式调用下游技能前须先读对方 `SKILL.md`。

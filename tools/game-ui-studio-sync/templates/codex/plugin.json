@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "game-ui-studio",
+  "version": "0.2.0",
+  "description": "在 Codex 中制作游戏 UI 效果图、拆分可复用素材、搭建可运行原型并对照参考图验收。",
+  "keywords": ["game-ui", "image-generation", "ui-assets", "prototype", "visual-regression"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "游戏 UI 工作台",
+        "shortDescription": "游戏 UI 生图、拆层、交互原型与对照验收",
+        "longDescription": "按需完成游戏 UI 效果图、透明素材与可编辑图层、交互原型和参考图验收。支持从已有设计案、效果图或原型进入流程。明确要求沿用项目风格时，可引用已单独安装的项目美术技能。",
+        "category": "Creativity",
+        "capabilities": [],
+        "logo": "./assets/icon.svg",
+        "composerIcon": "./assets/icon.svg",
+        "defaultPrompt": [
+          "根据我提供的设计案生成游戏 UI 效果图，并整理可复用的透明素材。",
+          "根据我提供的设计案和素材制作可点击原型，并用浏览器验证关键交互。",
+          "对照我指定的参考图严格验收原型当前页面，输出叠图和差异报告。"
+        ]
+      }
+    }
+  }
+}

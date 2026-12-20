@@ -1,0 +1,179 @@
+"""Package image_gen assets. Requires existing Pillow; no inference or network."""
+import argparse
+import base64
+import copy
+import io
+import json
+import shutil
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+
+def png(image):
+    buf = io.BytesIO()
+    image.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def build(manifest_path, out, base_dir=None):
+    manifest_path = Path(manifest_path).resolve()
+    asset_root = Path(base_dir).resolve() if base_dir else manifest_path.parent
+    spec = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    w, h = spec["width"], spec["height"]
+    if not isinstance(w, int) or not isinstance(h, int) or not (0 < w <= 16384 and 0 < h <= 16384):
+        raise ValueError("Invalid canvas dimensions")
+    if not spec.get("layers"):
+        raise ValueError("At least one layer required")
+    out = Path(out).resolve()
+    if out.exists() and any(out.iterdir()):
+        raise ValueError("Use a new or empty output directory")
+    prepared, report, ids = [], [], set()
+    for index, layer in enumerate(spec["layers"]):
+        if layer["id"] in ids:
+            raise ValueError("Duplicate layer id")
+        ids.add(layer["id"])
+        opacity = float(layer.get("opacity", 1))
+        if not 0 <= opacity <= 1:
+            raise ValueError("Opacity must be 0..1")
+        x, y = int(layer.get("x", 0)), int(layer.get("y", 0))
+        item = {"id": layer["id"], "name": layer["name"], "type": layer["type"]}
+        if layer["type"] == "image":
+            src = (asset_root / layer["src"]).resolve()
+            with Image.open(src) as original:
+                im = original.convert("RGBA")
+            if im.size != (w, h):
+                raise ValueError(f"{src.name}: {im.size} != {(w, h)}; no silent resizing")
+            alpha = im.getchannel("A")
+            hist = alpha.histogram()
+            low, high = alpha.getextrema()
+            pixel_count = w * h
+            item.update(
+                alpha_min=low,
+                alpha_max=high,
+                transparent_fraction=sum(hist[:255]) / pixel_count,
+                fully_transparent_fraction=hist[0] / pixel_count,
+                semi_transparent_fraction=sum(hist[1:255]) / pixel_count,
+            )
+            if layer.get("require_alpha") and (low == 255 or high == 0):
+                raise ValueError(f"{layer['id']}: expected nonempty subject with transparent pixels")
+            raster = Image.new("RGBA", (w, h))
+            raster.alpha_composite(im, (x, y))
+            asset = png(im)
+            font_file = None
+        elif layer["type"] in ("rect", "ellipse", "line"):
+            raster = Image.new("RGBA", (w, h))
+            draw = ImageDraw.Draw(raster)
+            fill = layer.get("fill", "#ffffff")
+            fill = None if fill == "none" else fill
+            stroke = layer.get("stroke")
+            stroke_width = int(layer.get("stroke_width", 1))
+            box = (x, y, x + layer.get("width", 0), y + layer.get("height", 0))
+            if layer["type"] == "rect":
+                draw.rounded_rectangle(box, radius=layer.get("radius", 0), fill=fill, outline=stroke, width=stroke_width)
+            elif layer["type"] == "ellipse":
+                draw.ellipse(box, fill=fill, outline=stroke, width=stroke_width)
+            else:
+                draw.line(box, fill=stroke or fill, width=stroke_width)
+            asset = None
+            font_file = None
+        elif layer["type"] == "text":
+            if "\n" in layer["text"]:
+                raise ValueError("Use one text layer per line")
+            font_file = (asset_root / layer["font_path"]).resolve()
+            font = ImageFont.truetype(str(font_file), int(layer["font_size"]))
+            raster = Image.new("RGBA", (w, h))
+            ImageDraw.Draw(raster).text((x, y), layer["text"], font=font, fill=layer.get("fill", "#111111"), anchor="ls", stroke_width=int(layer.get("stroke_width",0)), stroke_fill=layer.get("stroke"))
+            asset = None
+        else:
+            raise ValueError("Unsupported layer type")
+        prepared.append((layer, raster, asset, font_file))
+        report.append(item)
+
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "assets").mkdir(exist_ok=True)
+    (out / "layers").mkdir(exist_ok=True)
+    export_spec = copy.deepcopy(spec)
+    combined = Image.new("RGBA", (w, h))
+    svg = ET.Element("svg", {"xmlns": "http://www.w3.org/2000/svg", "width": str(w), "height": str(h), "viewBox": f"0 0 {w} {h}"})
+    stackroot = ET.Element("image", {"w": str(w), "h": str(h), "name": spec.get("title", "Layered design"), "version": "0.0.3"})
+    stack = ET.SubElement(stackroot, "stack")
+    ora_layers = []
+    fonts = {}
+    for index, (layer, raster, asset, font_file) in enumerate(prepared):
+        opacity = float(layer.get("opacity", 1))
+        visible = layer.get("visible", True)
+        x, y = int(layer.get("x", 0)), int(layer.get("y", 0))
+        group = ET.SubElement(svg, "g", {"id": layer["id"], "opacity": str(opacity), "transform": f"translate({x} {y})", "visibility": "visible" if visible else "hidden"})
+        ET.SubElement(group, "title").text = layer["name"]
+        if asset is not None:
+            asset_name = f"assets/{index:02d}.png"
+            (out / asset_name).write_bytes(asset)
+            export_spec["layers"][index]["src"] = asset_name
+            ET.SubElement(group, "image", {"width": str(w), "height": str(h), "href": "data:image/png;base64," + base64.b64encode(asset).decode()})
+        elif layer["type"] == "text":
+            if font_file not in fonts:
+                fonts[font_file] = f"assets/font-{len(fonts):02d}{font_file.suffix}"
+                shutil.copy2(font_file, out / fonts[font_file])
+            font_name = fonts[font_file]
+            export_spec["layers"][index]["font_path"] = font_name
+            node = ET.SubElement(group, "text", {"x": "0", "y": "0", "font-size": str(layer["font_size"]), "font-family": layer.get("font_family", "sans-serif"), "fill": layer.get("fill", "#111111"), "xml:space": "preserve"})
+            node.text = layer["text"]
+            if layer.get("stroke"):
+                node.set("stroke",layer["stroke"])
+                node.set("stroke-width",str(layer.get("stroke_width",1)*2))
+                node.set("paint-order","stroke fill")
+        else:
+            attrs = {"fill": layer.get("fill", "#ffffff")}
+            if layer.get("stroke"):
+                attrs.update(stroke=layer["stroke"], **{"stroke-width": str(layer.get("stroke_width", 1))})
+            if layer["type"] == "rect":
+                attrs.update(x="0", y="0", width=str(layer["width"]), height=str(layer["height"]), rx=str(layer.get("radius", 0)))
+            elif layer["type"] == "ellipse":
+                attrs.update(cx=str(layer["width"]/2), cy=str(layer["height"]/2), rx=str(layer["width"]/2), ry=str(layer["height"]/2))
+            else:
+                attrs.update(x1="0", y1="0", x2=str(layer["width"]), y2=str(layer["height"]))
+                attrs.setdefault("stroke", layer.get("fill", "#000000"))
+                attrs.setdefault("stroke-width", str(layer.get("stroke_width", 1)))
+            ET.SubElement(group, layer["type"], attrs)
+        if visible:
+            compositing = raster.copy()
+            compositing.putalpha(compositing.getchannel("A").point(lambda value: round(value * opacity)))
+            combined = Image.alpha_composite(combined, compositing)
+        ora_layers.append((f"data/layer{index:03d}.png", png(raster), layer))
+        (out / "layers" / f"{index:03d}.png").write_bytes(png(raster))
+        report[index]["png"] = f"layers/{index:03d}.png"
+    for path, data, layer in reversed(ora_layers):
+        ET.SubElement(stack, "layer", {"name": layer["name"], "src": path, "x": "0", "y": "0", "opacity": str(layer.get("opacity", 1)), "visibility": "visible" if layer.get("visible", True) else "hidden", "composite-op": "svg:src-over"})
+    combined.save(out / "composite.png")
+    with zipfile.ZipFile(out / "design.ora", "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("mimetype", "image/openraster", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("stack.xml", ET.tostring(stackroot, encoding="utf-8", xml_declaration=True))
+        archive.writestr("mergedimage.png", png(combined))
+        thumb = combined.copy()
+        thumb.thumbnail((256, 256))
+        archive.writestr("Thumbnails/thumbnail.png", png(thumb))
+        for path, data, layer in ora_layers:
+            archive.writestr(path, data)
+    svg_text = ET.tostring(svg, encoding="unicode")
+    (out / "design.svg").write_text(svg_text, encoding="utf-8")
+    (out / "manifest.json").write_text(json.dumps(export_spec, ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "report.json").write_text(json.dumps({"canvas": [w, h], "layers": report, "notes": spec.get("notes", []), "ora": "all layers rasterized", "svg": "native editable text and shapes, embedded raster assets; font substitution possible"}, ensure_ascii=False, indent=2), encoding="utf-8")
+    template = Path(__file__).with_name("preview.html").read_text(encoding="utf-8")
+    # Escape '<' in JSON so user text cannot close the script element.
+    payload = json.dumps(export_spec, ensure_ascii=False).replace("<", "\\u003c")
+    # SVG is constructed by ElementTree, so all user text and attribute values are escaped.
+    template = template.replace("__DESIGN_SVG__", svg_text).replace("__MANIFEST_JSON__", payload)
+    (out / "preview.html").write_text(template, encoding="utf-8")
+    return {"output": str(out), "layers": len(prepared), "canvas": [w, h]}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--base-dir", default=None, help="Optional directory used to resolve relative src and font_path")
+    args = parser.parse_args()
+    print(json.dumps(build(args.manifest, args.out, args.base_dir), ensure_ascii=False))

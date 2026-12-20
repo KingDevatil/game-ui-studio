@@ -1,0 +1,3 @@
+interface:
+  display_name: "Layer Studio · 生图与拆层"
+  short_description: "按运行环境选择图像工具，拆分游戏与应用界面并导出可编辑图层和预览"

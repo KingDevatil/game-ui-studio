@@ -1,0 +1,3 @@
+interface:
+  display_name: "UI 参考图校验与回归"
+  short_description: "对照参考图量测游戏与应用界面，核对控件、状态和变化前后的截图证据"
