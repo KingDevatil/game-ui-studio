@@ -5,6 +5,8 @@
 >
 > 适用于插件、Skill、提示词、工作流、脚本及维护工具。商业游戏开发、企业内部商业研发、付费外包和商业服务均需先获授权。即使免费，也不得擅自上架其他 Skill 市场、插件商店或提示词库。欢迎分享仓库链接、在 GitHub 正常 Fork 或提交改进。
 >
+> 版权人保留所有权利。KingDevatil 可就其拥有或获授权的内容，自行在第三方商业平台上架、销售，或另行授权平台分发。此类上架不扩大其他用户的许可范围。
+>
 > [中文许可全文](LICENSE.zh-CN.md) · [English license](LICENSE) · [申请商业或分发授权](https://github.com/KingDevatil/game-ui-studio/issues/new?template=permission.md)
 >
 > 申请请说明用途、组件、期限及是否需要上架。请勿公开敏感信息。申请、署名或赞助均不代表已获授权。

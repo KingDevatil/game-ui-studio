@@ -1,9 +1,16 @@
-Game UI Studio Non-Commercial License v1.0
+Game UI Studio Non-Commercial License v1.1
 Copyright (c) 2026 KingDevatil and respective contributors. All rights not expressly granted are reserved.
 Original repository: https://github.com/KingDevatil/game-ui-studio
 
 1. Scope
 This license covers original materials released with it, including plugins, Skills, prompts, workflow expressions, code, scripts, templates, documentation, assets, maintenance tools and packaged copies ("Materials"). Each rights holder grants only rights they control. Separately identified third-party materials, dependencies and services retain their own terms. This license does not restrict statutory exceptions, general ideas, methods or independent creations.
+
+1.1 Reservation of rights and separate commercial licensing
+All rights reserved. This license grants only the non-exclusive permissions expressly stated and does not transfer copyright. The restrictions on licensees in Sections 3 and 4 do not limit copyright holders in exercising their own rights.
+
+KingDevatil and each other licensor retain all rights to use commercially, distribute, license and sell the Materials under separate terms, to the extent they own or are authorized to exercise those rights. Each licensor may directly list, promote, sell or offer subscriptions to the Materials on third-party commercial platforms, including Skill marketplaces, plugin stores and prompt platforms, and may separately authorize platforms or partners in writing to list, distribute and sell the Materials on the licensor's behalf.
+
+Platforms and partners have only the rights granted under their separate written agreements. A licensor's listing, sale or separate licensing does not expand the rights of other licensees under this license or revoke valid permissions already granted. This section does not transfer any contributor's or third party's rights to the project maintainer.
 
 2. Free use
 Subject to these terms, individuals may download, install, run, back up and privately modify the Materials worldwide, free of charge and non-exclusively, for personal non-commercial study, research, practice and creation. Installation in personal environments such as Codex and Antigravity is allowed. Personal practice results and non-commercial portfolios may be shown without including restricted Materials. This license is non-transferable and non-sublicensable. Retain copyright notices, this license and third-party notices in copies and modifications.
