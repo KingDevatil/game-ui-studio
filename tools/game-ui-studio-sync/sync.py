@@ -11,7 +11,8 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
-from studio import (APP, OLD, ROOT, CORES, HOSTS, check_path, require, read_json,
+from remote import fetch
+from studio import (version, APP, OLD, ROOT, CORES, HOSTS, check_path, require, read_json,
                     encode, digest, snapshot, write_tree, skills, validate, agy_validate,
                     locate, compose, export)
 
@@ -24,6 +25,10 @@ SKILL_ROOT = '.gemini/config/skills'
 def skill_name(key):
     if key in HOSTS:
         return None
+    if key.startswith('codex-skill-'):
+        name = key[len('codex-skill-'):]
+        require(name in CORES, '未知 Codex 技能')
+        return name
     name = key.removeprefix('skill-')
     require(key.startswith('skill-') and SKILL_ID.fullmatch(name), '无效的技能标识')
     return name
@@ -35,7 +40,7 @@ def validate_skill(name, files, root):
     header = re.match(r'\A---\n(.*?)\n---(?:\n|$)', text, re.S)
     require(header and re.search(rf"""(?m)^name:[ \t]*['"]?{re.escape(name)}['"]?[ \t]*$""", header[1])
             and re.search(r"""(?m)^description:[ \t]*[^ \t#'"\n]|^description:[ \t]*['"][^'"\n]+""", header[1]),
-            f'Antigravity 技能元数据异常 {name}')
+            f'技能元数据异常 {name}')
     for path, data in files.items():
         if not path.endswith('.md'):
             continue
@@ -48,21 +53,22 @@ def validate_skill(name, files, root):
                     f'独立技能断链 {name}/{path} → {ref}')
 
 
-def standalone(home, source, stage, names):
-    dest = home / SKILL_ROOT
+def standalone(home, source, stage, names, codex=False):
+    dest = home / ('.codex/skills' if codex else SKILL_ROOT)
+    label = 'Codex' if codex else 'Antigravity'
     check_path(dest)
     pending = []
     inputs = {}
-    print(f'\n[Antigravity 独立 Skill] {dest}')
+    print(f'\n[{label} 独立 Skill] {dest}')
     for name in names:
-        key = 'skill-' + name
+        key = ('codex-skill-' if codex else 'skill-') + name
         skill_name(key)
         src = source / name
         target = dest / name
         check_path(target)
         content = snapshot(src, source=True)
         inputs[name] = content
-        staged = stage / 'standalone' / name
+        staged = stage / label / name
         write_tree(staged, content)
         validate_skill(name, content, staged)
         require(snapshot(staged) == content, f'独立技能构建不一致 {name}')
@@ -255,8 +261,9 @@ def restore(home, work, stage, dry, keep=1):
         name = skill_name(host)
         require(row['installed'] == (name or APP), '备份记录无效')
         if name:
-            check_path(home / SKILL_ROOT)
-            live = home / SKILL_ROOT / name
+            folder = home / ('.codex/skills' if host.startswith('codex-skill-') else SKILL_ROOT)
+            check_path(folder)
+            live = folder / name
             before = snapshot(live)
         else:
             _, live, before = locate(home, host)
@@ -283,7 +290,7 @@ def report_changes(before, after):
         print('   ·', key)
 
 
-def sync(home, work, stage, source, hosts, dry=False, external_agy=False, keep=1, all_skills=False):
+def sync(home, work, stage, source, hosts, dry=False, external_agy=False, keep=1, all_skills=False, remote=None):
     check_keep(keep)
     latest(work)
     print('源技能目录', source)
@@ -294,7 +301,16 @@ def sync(home, work, stage, source, hosts, dry=False, external_agy=False, keep=1
         target, current, before = locate(home, host)
         require(not (source.is_relative_to(target) or (current and source.is_relative_to(current))),
                 '源目录不能位于要更新的插件内')
-        out, ver = compose(host, before, core)
+        if remote:
+            out = snapshot(remote / 'plugins' / host / APP)
+            embedded = {k:v for k,v in out.items() if k.startswith(tuple(f'skills/{n}/' for n in CORES))}
+            require(embedded == core, f'{host} 内置技能与仓库独立技能不一致')
+            ver = read_json(out['plugin.json'])['version']
+            version(ver)
+            require(not before or version(ver) >= version(read_json(before['plugin.json'])['version']),
+                    '远程版本低于本机，已停止更新')
+        else:
+            out, ver = compose(host, before, core)
         old = read_json(before['plugin.json'])['version'] if before else '未安装'
         print(f'\n[{host}] {old} → {ver}   {target}')
         if current and current != target:
@@ -325,6 +341,9 @@ def sync(home, work, stage, source, hosts, dry=False, external_agy=False, keep=1
                            and p.is_dir() and (p/'SKILL.md').is_file())
             require(names, '未找到可同步的独立技能')
         pending, inputs = standalone(home, source, stage, names)
+        changes.extend(pending)
+    if remote and ('codex' in hosts or not hosts):
+        pending, inputs = standalone(home, source, stage, CORES, codex=True)
         changes.extend(pending)
     summary = f'{plugins} 个插件，{len(changes)-plugins} 项独立 Skill'
     if dry:
@@ -363,6 +382,7 @@ def skills_changed(source, core):
 
 def main():
     parser = argparse.ArgumentParser(description='游戏 UI 工作台 · 双端同步')
+    parser.add_argument('--github', nargs='?', const='', metavar='URL', help='从 GitHub 默认分支读取插件和三项技能')
     parser.add_argument('--source', type=Path, help='覆盖本次技能来源')
     parser.add_argument('--target', choices=['all', 'skills', *HOSTS], default='all')
     parser.add_argument('--all-skills', action='store_true', help='独立技能扩展至全部非系统 Skill')
@@ -371,6 +391,8 @@ def main():
     parser.add_argument('--restore', action='store_true', help='回退最近一次更新的全部目标')
     args = parser.parse_args()
     require(not args.all_skills or (not args.restore and args.target != 'codex'), '全量同步参数冲突')
+    require(args.github is None or not (args.restore or args.source or args.all_skills),
+            'GitHub 更新不能与本地来源、全量同步或回退混用')
     settings = read_json((ROOT / 'settings.json').read_bytes())
     keep = settings.get('keep_backups', 1)
     check_keep(keep)
@@ -384,8 +406,12 @@ def main():
             restore(home, work, Path(tmp), args.dry_run, keep)
         else:
             hosts = list(HOSTS) if args.target == 'all' else ([] if args.target == 'skills' else [args.target])
+            remote = None
+            if args.github is not None:
+                remote = fetch(args.github or settings['github'], Path(tmp))
+                source = remote / 'skills'
             sync(home, work, Path(tmp), source, hosts, args.dry_run, args.external_agy_check, keep,
-                 args.all_skills)
+                 args.all_skills, remote)
 
 
 if __name__ == '__main__':
