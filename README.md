@@ -1,23 +1,68 @@
 # Game UI Studio · 游戏 UI 工作台
 
-从参考图与设计案出发，制作游戏 UI 素材、可交互原型与对照验收报告。
+用 [game-ui-studio-sync](tools/game-ui-studio-sync) 在一个窗口管理 Codex 和 Antigravity 的工作台插件与独立 Skill。可以先查看差异，再安装、更新或回退。
 
-- [Codex 插件](plugins/codex/game-ui-studio) 和 [Antigravity 插件](plugins/antigravity/game-ui-studio) 各自包含工作流入口与三个核心 Skill。
-- [layer-studio](skills/layer-studio) 负责素材拆层与制作，[interactive-prototype-studio](skills/interactive-prototype-studio) 负责原型制作，[ui-reference-regression](skills/ui-reference-regression) 负责视觉验收。
-- [同步维护工具](tools/game-ui-studio-sync/使用说明.md) 支持差异预览、本地构建、备份与回退。
+**第一次安装或想获取仓库最新版，选 `2 GitHub 更新`。改过本机 Codex 技能，想把修改同步到工作台，选 `1 本地同步`。**
 
-## 一站式维护菜单
+> [!WARNING]
+> GitHub 更新会完整替换所选插件和同名独立技能目录，包括本机改动。需要保留的文件请先另存。预览和执行会分别读取默认分支的最新提交。两种同步方式都不会向 GitHub 推送文件。
 
-双击 **[维护菜单.cmd](tools/game-ui-studio-sync/维护菜单.cmd)**，在同一个窗口完成本地同步、GitHub 更新、差异预览、备份回退和自测。选择「工具与检查」可以创建桌面菜单快捷方式。输入 0 返回上级或退出。原有单命令入口保留。
+## 首次安装（Windows）
 
-## 从 GitHub 安装或更新
+1. 准备 Python 3.10+ 和 GitHub CLI。在终端运行 `python --version` 检查 Python，运行 `gh auth login` 登录有仓库读取权限的账号。仅使用本地同步时无需 GitHub CLI。
+2. 在本仓库点 **Code → Download ZIP**，解压到方便长期保留的位置。也可以克隆仓库。
+3. 进入 `tools\game-ui-studio-sync`，双击 **维护菜单.cmd**。输入编号后按回车，`0` 返回上级，在主菜单输入 `0` 退出。
+4. 依次选 **2 GitHub 更新 → 1 双端插件和各自三项技能 → 1 预览差异**。核对提交号、目标目录和文件变动。只装一端时，在选择更新范围时改选 **2 Codex** 或 **3 Antigravity**。
+5. 预览结束后仍在操作菜单，输入 **2 执行更新**，确认范围后输入 `Y`。看到成功提示后，重新打开对应宿主的会话。
+6. 回到主菜单，选 **4 工具与检查 → 1 查看版本、配置与离线包** 核对安装结果。想从桌面直接打开菜单，选 **4 → 3 创建桌面菜单快捷方式**。
 
-1. 安装 Python 3.10+ 和 GitHub CLI，运行 `gh auth login`，确保账号可读取本仓库。
-2. 下载并解压仓库，进入 `tools/game-ui-studio-sync`。双击 **预览GitHub更新.cmd**，检查变动。
-3. 双击 **从GitHub更新.cmd**，安装默认分支中的两个插件和两端各三项独立技能。重新打开宿主会话。
+**离线安装**　若已有完整仓库副本，可选 **1 本地同步 → 6 切换本次来源**，输入解压后仓库根目录下 `skills` 的完整路径，再选 **1 → 1** 预览、**2** 执行。此方式从指定目录构建插件，并同步 Antigravity 独立技能。若也要在 Codex 中单独调用三项技能，请先将三项目录复制到 `~/.codex/skills/`，保留已有修改。
 
-远程安装会替换同名目录，请先保存本地修改。可用 **回退上次更新.cmd** 恢复上一批。日常从本机 Codex 技能构建时，继续使用 **一键更新.cmd**。这些操作均不会推送到 GitHub。
+## 日常维护怎么选
 
-## 离线使用
+下表的编号从主菜单开始。选好范围后，**1 预览差异**，**2 执行更新**。预览不会替换已安装的插件或技能。
 
-下载或克隆本仓库，使用 Python 3.10+。将 skills 下的三项目录复制到当前用户的 ~/.codex/skills/，再运行 tools/game-ui-studio-sync/一键更新.cmd。已有同名技能时先保存修改。重新打开宿主会话以加载更新。
+| 想做什么 | 菜单路径 | 会更新哪些内容 |
+| --- | --- | --- |
+| 用本机技能重建两个插件 | 本地同步 `1 → 1` | 两端插件和 Antigravity 三项独立技能 |
+| 只重建 Codex 插件 | 本地同步 `1 → 2` | 仅 Codex 插件 |
+| 只更新 Antigravity | 本地同步 `1 → 3` | Antigravity 插件和三项独立技能 |
+| 只把三项技能同步到 Antigravity | 本地同步 `1 → 4` | 仅 Antigravity 三项独立技能 |
+| 同步全部非系统技能 | 本地同步 `1 → 5` | 仅 Antigravity 独立技能，插件不变 |
+| 从仓库更新两端 | GitHub 更新 `2 → 1` | 两端插件和两端各三项独立技能 |
+| 从仓库只更新一端 | GitHub 更新 `2 → 2` 或 `2 → 3` | 分别更新 Codex 或 Antigravity 的插件及三项独立技能 |
+| 从仓库只更新三项独立技能 | GitHub 更新 `2 → 4` | 两端独立技能，插件不变 |
+
+本地同步默认读取 `~/.codex/skills/`。全量同步只扫描包含 `SKILL.md` 的非隐藏一级目录，不会卸载目标端其他技能。插件始终只打包三项核心技能和工作流入口。
+
+### 查看结果、备份与回退
+
+- **看执行结果**　命令在当前窗口实时输出。选 **5 查看本次执行记录** 可回看最近 10 次命令，每次最多 500 行。关闭菜单后记录清空。
+- **撤销最近一批更新**　选 **3 备份与回退 → 2 预览回退**。核对后在同一子菜单选 **3 回退上次更新**，工具会再次预览，输入 `Y` 确认。若更新后目标又被修改，工具会停止回退，保护新改动。
+- **检查工具**　选 **4 工具与检查 → 2 运行维护工具自测**。测试在隔离目录执行。选 **4 → 5** 可直接阅读详细说明。
+
+默认保留最近 **1 批**可验证的完整备份。成功更新或回退后才会清理过期备份，预览、无变化或失败不会清理。即使保留多批，菜单也只回退最近一次更新。离线 ZIP 单独保留。
+
+## 快捷方式与配置
+
+| 双击工具目录中的文件 | 用途 |
+| --- | --- |
+| `维护菜单.cmd` | 打开完整菜单，适合先预览再操作 |
+| `预览差异.cmd` / `一键更新.cmd` | 预览 / 直接执行本地双端同步 |
+| `预览GitHub更新.cmd` / `从GitHub更新.cmd` | 预览 / 直接执行 GitHub 双端更新 |
+| `全量同步独立Skill.cmd` | 直接向 Antigravity 同步全部非系统技能 |
+| `回退上次更新.cmd` | 预览上次变动并确认回退 |
+
+桌面上的 **游戏 UI 工作台维护菜单** 打开菜单，**更新游戏 UI 工作台** 直接执行本地同步。可分别通过 **4 → 3** 和 **4 → 4** 创建。移动工具目录后请重新创建快捷方式。
+
+临时换来源用 **1 → 6**（本地技能目录）或 **2 → 5**（可信 GitHub 仓库地址），返回主菜单后失效。长期修改请编辑 [settings.json](tools/game-ui-studio-sync/settings.json) 中的 `source`、`github` 或 `keep_backups`（正整数）。不要在地址或配置里填写令牌。
+
+`~` 表示当前用户的主目录。备份位于 `~/Tools/game-ui-studio-sync/backups/`，离线包位于 `~/Tools/game-ui-studio-sync/dist/`。
+
+**更新维护工具本身**　菜单中的 GitHub 更新只拉取插件和技能。若要升级菜单或脚本，请在干净的仓库副本中运行 `git pull --ff-only`，或重新下载并解压仓库。保留自定义配置，避免覆盖备份和离线包。
+
+## 工作台内容
+
+[Codex 插件](plugins/codex/game-ui-studio) 的工作流入口是 `game-ui-studio`，[Antigravity 插件](plugins/antigravity/game-ui-studio) 的入口是 `game-ui-pipeline`。两端均包含 [素材制作与拆层](skills/layer-studio)、[交互原型制作](skills/interactive-prototype-studio) 和 [参考图视觉验收](skills/ui-reference-regression)。
+
+更多命令行参数、安装路径和校验方式见 [同步维护工具使用说明](tools/game-ui-studio-sync/使用说明.md)。
