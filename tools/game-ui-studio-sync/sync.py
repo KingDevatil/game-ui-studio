@@ -297,6 +297,7 @@ def sync(home, work, stage, source, hosts, dry=False, external_agy=False, keep=1
     core = skills(source) if hosts else {}
     changes = []
     packages = []
+    builds = {}
     for host in hosts:
         target, current, before = locate(home, host)
         require(not (source.is_relative_to(target) or (current and source.is_relative_to(current))),
@@ -311,6 +312,17 @@ def sync(home, work, stage, source, hosts, dry=False, external_agy=False, keep=1
                     '远程版本低于本机，已停止更新')
         else:
             out, ver = compose(host, before, core)
+        builds[host] = (target, current, before, out, ver)
+
+    versions = {build[-1] for build in builds.values()}
+    require(not remote or len(versions) <= 1, '仓库两端插件版本不一致，已停止更新')
+    for host, (target, current, before, out, ver) in builds.items():
+        if len(versions) > 1:
+            ver = max(versions, key=version)
+            for path in ('plugin.json', '.codex-plugin/plugin.json') if host == 'codex' else ('plugin.json',):
+                manifest = read_json(out[path])
+                manifest['version'] = ver
+                out[path] = encode(manifest)
         old = read_json(before['plugin.json'])['version'] if before else '未安装'
         print(f'\n[{host}] {old} → {ver}   {target}')
         if current and current != target:

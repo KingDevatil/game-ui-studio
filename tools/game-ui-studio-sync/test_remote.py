@@ -56,6 +56,16 @@ class Remote(unittest.TestCase):
         self.assertTrue(self.legacy.exists())
         self.assertFalse(self.codex.exists())
 
+    def test_mismatched_versions(self):
+        self.build()
+        path = self.root/'plugins/antigravity'/studio.APP/studio.MANIFEST
+        meta = studio.read_json(path.read_bytes())
+        meta['version'] = '1.2.0'
+        path.write_bytes(studio.encode(meta))
+        with self.assertRaisesRegex(ValueError, '版本不一致'):
+            self.install()
+        self.assertTrue(self.legacy.exists())
+
     def test_inconsistent_bundle(self):
         self.build()
         (self.source/'layer-studio/SKILL.md').write_bytes(b'bad')

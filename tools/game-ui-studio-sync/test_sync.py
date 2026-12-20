@@ -195,10 +195,16 @@ class Local(unittest.TestCase):
         self.apply(hosts=('codex',))
         self.assertEqual(studio.snapshot(self.agy),old)
         self.assertFalse((self.codex/'skills/layer-studio/test.zip').exists())
-        self.assertEqual(studio.read_json((self.codex/studio.COMPAT).read_bytes())['version'],'0.2.1')
+        self.assertEqual(studio.read_json((self.codex/studio.COMPAT).read_bytes())['version'],'1.1.1')
         (path/'new.md').unlink()
         self.apply()
         self.assertFalse((self.codex/'skills/layer-studio/new.md').exists())
+
+        for file in (self.codex/studio.COMPAT, self.codex/studio.MANIFEST, self.agy/studio.MANIFEST):
+            self.assertEqual(studio.read_json(file.read_bytes())['version'], '1.1.2')
+        last = sync.latest(self.work)
+        self.apply()
+        self.assertEqual(sync.latest(self.work), last)
 
     def test_no_change_on_invalid_source(self):
         (self.source/'layer-studio/SKILL.md').write_bytes(b'wrong')

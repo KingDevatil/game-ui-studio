@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "game-ui-studio",
-  "version": "0.2.0",
+  "version": "1.1.0",
   "description": "在 Codex 中制作游戏 UI 效果图、拆分可复用素材、搭建可运行原型并对照参考图验收。",
   "keywords": ["game-ui", "image-generation", "ui-assets", "prototype", "visual-regression"],
   "extensions": {
