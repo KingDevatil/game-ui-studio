@@ -6,6 +6,10 @@
 - [layer-studio](skills/layer-studio) 负责素材拆层与制作，[interactive-prototype-studio](skills/interactive-prototype-studio) 负责原型制作，[ui-reference-regression](skills/ui-reference-regression) 负责视觉验收。
 - [同步维护工具](tools/game-ui-studio-sync/使用说明.md) 支持差异预览、本地构建、备份与回退。
 
+## 一站式维护菜单
+
+双击 **[维护菜单.cmd](tools/game-ui-studio-sync/维护菜单.cmd)**，在同一个窗口完成本地同步、GitHub 更新、差异预览、备份回退和自测。选择「工具与检查」可以创建桌面菜单快捷方式。输入 0 返回上级或退出。原有单命令入口保留。
+
 ## 从 GitHub 安装或更新
 
 1. 安装 Python 3.10+ 和 GitHub CLI，运行 `gh auth login`，确保账号可读取本仓库。
