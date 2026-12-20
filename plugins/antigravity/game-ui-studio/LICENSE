@@ -1,0 +1,33 @@
+Game UI Studio Non-Commercial License v1.0
+Copyright (c) 2026 KingDevatil and respective contributors. All rights not expressly granted are reserved.
+Original repository: https://github.com/KingDevatil/game-ui-studio
+
+1. Scope
+This license covers original materials released with it, including plugins, Skills, prompts, workflow expressions, code, scripts, templates, documentation, assets, maintenance tools and packaged copies ("Materials"). Each rights holder grants only rights they control. Separately identified third-party materials, dependencies and services retain their own terms. This license does not restrict statutory exceptions, general ideas, methods or independent creations.
+
+2. Free use
+Subject to these terms, individuals may download, install, run, back up and privately modify the Materials worldwide, free of charge and non-exclusively, for personal non-commercial study, research, practice and creation. Installation in personal environments such as Codex and Antigravity is allowed. Personal practice results and non-commercial portfolios may be shown without including restricted Materials. This license is non-transferable and non-sublicensable. Retain copyright notices, this license and third-party notices in copies and modifications.
+
+3. Prior written permission for commercial use
+Free use excludes activity intended for commercial benefit, compensation or business operations, direct or indirect, regardless of actual revenue or publication. Examples include:
+- Internal development, prototypes, production, testing and delivery for business products or commercial projects, including UI for commercial games.
+- Paid freelance work, client commissions, consulting, paid courses, membership resources and monetization through advertising, subscriptions or paid APIs.
+- Integration into commercial products, plugins, agents, automation, hosted services or SaaS, or provision of commercial services to others.
+Selling, renting, reselling, bundling as a promotional gift or otherwise trading in the Materials requires separate written permission. Organizations must obtain written permission for uses not granted here.
+
+4. Distribution and platforms
+Except under Section 5 or separate written permission, do not provide, publish, mirror, redistribute or make the Materials available for download to others. In particular, do not upload, list, submit or synchronize them to other Skill platforms, plugin marketplaces, prompt libraries, workflow platforms or resource collections, even for free, with attribution or for members only. This includes excerpts, renamed, translated, modified, split and repackaged versions containing protected Materials. Commercial permission alone does not authorize redistribution or platform listings.
+
+5. Sharing, GitHub and contributions
+You may share links to the original repository. Rights under GitHub's Terms of Service for public repositories, including viewing and forking through GitHub functionality, remain unaffected. You may make necessary copies and modifications to contribute back through issues and pull requests. This does not permit separate publication on Skill platforms. Unless otherwise agreed in writing, contributions intentionally submitted for inclusion are offered under this license. Submit only material you have the right to contribute.
+
+6. Outputs
+Rights holders claim no ownership of images, interfaces, prototypes or other outputs solely because this project was used. Using the project for commercial creation still requires prior written permission. Protected Materials copied into outputs remain subject to this license. Check rights and terms for inputs, models and third-party services separately.
+
+7. Requests
+Open an issue in the original repository titled "Commercial permission request" or "Distribution permission request". Describe the applicant, purpose, components, scope, duration and any redistribution or listing needs. Do not disclose private information, credentials or confidential business details publicly. The maintainer coordinates requests with the relevant rights holders. Obtain express written permission from an authorized party before use and stay within its scope. Requests, silence, credit and sponsorship are not permission.
+
+8. Termination and liability
+Rights granted here terminate automatically upon breach. Unless permitted by law or independent authorization, stop the affected use and distribution and remove unauthorized listings. Materials are provided as is. To the extent permitted by applicable law, rights holders disclaim warranties and liability for losses arising from use. Mandatory liability is unaffected.
+
+This license applies to each version from its release with these terms. The Chinese text in LICENSE.zh-CN.md controls in case of conflict.
