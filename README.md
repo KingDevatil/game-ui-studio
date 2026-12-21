@@ -21,6 +21,44 @@
 | 只拆素材、改交互或检查视觉差异 | [三项核心 Skill](#skills) |
 | 首次安装、同步本机修改、拉取更新或回退 | [同步维护工具](#maintenance) |
 
+<a id="install"></a>
+
+## 安装
+
+仓库是公开的。通过 **Code → Download ZIP** 下载，或运行下面的命令克隆，无需登录 GitHub。安装时可以只选需要的 Skill，也可以安装带完整工作流入口的插件。
+
+```sh
+git clone https://github.com/KingDevatil/game-ui-studio.git
+```
+
+### 手动安装
+
+1. 下载并解压仓库，或使用上面的命令克隆。
+2. 按你的宿主和用途复制目录。下表的 `~` 表示当前用户的主目录，Windows 下对应 `%USERPROFILE%`。
+
+   | 安装内容 | 从仓库复制 | 复制到 |
+   | --- | --- | --- |
+   | Codex 独立 Skill | `skills/` 下所需的技能目录 | `~/.codex/skills/` |
+   | Antigravity 独立 Skill | `skills/` 下所需的技能目录 | `~/.gemini/config/skills/` |
+   | Codex 工作台插件 | `plugins/codex/game-ui-studio/` | `~/.codex/plugins/game-ui-studio/` |
+   | Antigravity 工作台插件 | `plugins/antigravity/game-ui-studio/` | `~/.gemini/config/plugins/game-ui-studio/` |
+
+3. 安装独立 Skill 时，完整复制所选目录，包括 `SKILL.md` 和其中的资源。以 `layer-studio` 为例，Codex 中的最终路径是 `~/.codex/skills/layer-studio/SKILL.md`。安装插件时，复制插件目录的全部内容，包括隐藏清单。遇到同名目录时，先备份再替换，避免覆盖本地修改。
+4. 新开宿主会话，检查能否找到所装技能。可输入「使用 `layer-studio`，先告诉我需要提供哪些素材」。安装插件后，可从 Codex 的 `game-ui-studio` 或 Antigravity 的 `game-ui-pipeline` 入口开始。
+
+### 让智能体自动安装
+
+把下面这段话发给具有终端和文件访问能力的智能体。可以把「三项核心 Skill」改成你需要的技能名，或改成「工作台插件」。
+
+```text
+请从 https://github.com/KingDevatil/game-ui-studio 为我当前使用的宿主安装三项核心 Skill。
+先读取 README 的安装说明，识别当前宿主及其个人 Skill 目录。如果无法识别，请问我使用哪个宿主。
+从公开仓库下载或克隆，完整复制 skills/ 下的 layer-studio、interactive-prototype-studio
+和 ui-reference-regression。若我指定安装工作台插件，请改为复制当前宿主对应的完整插件目录。
+只安装我指定的内容。遇到已有不同内容的同名目录时，请先征得我的同意并备份再替换。
+请实际执行安装。完成后核对 SKILL.md 或插件清单的位置，列出安装结果和路径，并告诉我如何在新会话中调用。
+```
+
 <a id="plugins"></a>
 
 ## 双端插件
@@ -83,7 +121,7 @@
 
 ### 首次安装（Windows）
 
-1. 准备 Python 3.10+ 和 GitHub CLI。在终端运行 `python --version` 检查 Python，运行 `gh auth login` 登录有仓库读取权限的账号。仅使用本地同步时无需 GitHub CLI。
+1. 准备 Python 3.10+，可运行 `python --version` 检查。公开仓库支持免登录下载和[手动安装](#install)。如果要按下文使用维护菜单的 **GitHub 更新**，请另装 GitHub CLI。该功能通过 `gh api` 下载归档，首次使用时可运行 `gh auth login` 完成 CLI 认证，普通 GitHub 账号即可。仅使用本地同步时可以跳过 GitHub CLI。
 2. 在本仓库点 **Code → Download ZIP**，解压到方便长期保留的位置。也可以克隆仓库。
 3. 进入 `tools\game-ui-studio-sync`，双击 **维护菜单.cmd**。输入编号后按回车，`0` 返回上级，在主菜单输入 `0` 退出。
 4. 依次选 **2 GitHub 更新 → 1 双端插件和各自三项技能 → 1 预览差异**。核对提交号、目标目录和文件变动。只装一端时，在选择更新范围时改选 **2 Codex** 或 **3 Antigravity**。
