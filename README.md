@@ -43,7 +43,7 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
    | Codex 工作台插件 | `plugins/codex/game-ui-studio/` | `~/.codex/plugins/game-ui-studio/` |
    | Antigravity 工作台插件 | `plugins/antigravity/game-ui-studio/` | `~/.gemini/config/plugins/game-ui-studio/` |
 
-3. 安装独立 Skill 时，完整复制所选目录，包括 `SKILL.md` 和其中的资源。以 `layer-studio` 为例，Codex 中的最终路径是 `~/.codex/skills/layer-studio/SKILL.md`。安装插件时，复制插件目录的全部内容，包括隐藏清单。遇到同名目录时，先备份再替换，避免覆盖本地修改。
+3. 安装独立 Skill 时，完整复制所选目录，包括 `SKILL.md` 和其中的资源。以 `layer-studio` 为例，Codex 中的最终路径是 `~/.codex/skills/layer-studio/SKILL.md`。安装插件时，复制插件目录的全部内容，包括隐藏清单。遇到同名目录时，先备份再整目录替换，避免覆盖本地修改或残留旧入口（如升级旧版 Antigravity 手动安装时，请整目录替换或删除旧 `skills/game-ui-pipeline/`，不要直接合并覆盖）。
 4. 新开宿主会话，检查能否找到所装技能。可输入「使用 `layer-studio`，先告诉我需要提供哪些素材」。安装插件后，可从 `game-ui-studio` 入口开始。
 
 ### 让智能体自动安装

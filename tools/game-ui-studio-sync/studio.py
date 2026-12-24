@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 APP = 'game-ui-studio'
 OLD = 'game-ui-workbench'
 CORES = ('layer-studio', 'interactive-prototype-studio', 'ui-reference-regression')
+DEPRECATED = (OLD, 'game-ui-pipeline', 'codex-layer-studio', 'doubao-layer-studio')
 HOSTS = {'codex': ('.codex/plugins', APP),
          'antigravity': ('.gemini/config/plugins', APP)}
 EXCLUDE = {'.git', '.svn', 'node_modules', '.venv', '__pycache__', '.pytest_cache',
@@ -116,13 +117,16 @@ def validate(root, host, core):
         require(header and re.search(rf"""(?m)^name:[ \t]*['"]?{re.escape(name)}['"]?[ \t]*$""",
                                      header[1]) and re.search(r'(?m)^description:[ \t]*\S', header[1]),
                 f'技能元数据错误 {path}')
+    deprecated_prefixes = tuple(f'skills/{name}/' for name in DEPRECATED)
+    for path in files:
+        require(not path.startswith(deprecated_prefixes), f'存在废弃技能目录 {path}')
     links = 0
     for path, data in files.items():
         if not path.endswith('.md'):
             continue
         text = data.decode('utf-8-sig')
         if path.startswith((f'skills/{entry}/', 'rules/')) or path == 'README.md':
-            require(not any(old in text for old in (OLD, 'game-ui-pipeline', 'codex-layer-studio','doubao-layer-studio')),
+            require(not any(old in text for old in DEPRECATED),
                     f'旧技能引用 {path}')
         for label in re.findall(r'\]\(([^)\n]+)\)', text):
             ref = label.split('#')[0].strip()

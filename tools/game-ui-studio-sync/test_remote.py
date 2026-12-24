@@ -46,13 +46,17 @@ class Remote(unittest.TestCase):
         self.build()
         local = self.root/'.codex/skills'
         studio.write_tree(local/'layer-studio', {'SKILL.md':b'old'})
+        self.assertTrue((self.agy/'skills/game-ui-pipeline/SKILL.md').is_file())
         self.install()
+        self.assertFalse((self.agy/'skills/game-ui-pipeline').exists())
+        self.assertTrue((self.agy/'skills/game-ui-studio/SKILL.md').is_file())
         for folder in (local, self.root/sync.SKILL_ROOT):
             self.assertEqual(studio.snapshot(folder),studio.snapshot(self.source))
         self.install()
         with TemporaryDirectory(dir=self.work) as stage:
             sync.restore(self.root,self.work,Path(stage),False)
         self.assertEqual(studio.snapshot(local),{'layer-studio/SKILL.md':b'old'})
+        self.assertTrue((self.agy/'skills/game-ui-pipeline/SKILL.md').is_file())
         self.assertTrue(self.legacy.exists())
         self.assertFalse(self.codex.exists())
 
