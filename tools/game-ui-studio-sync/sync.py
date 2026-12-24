@@ -354,9 +354,10 @@ def sync(home, work, stage, source, hosts, dry=False, external_agy=False, keep=1
             require(names, '未找到可同步的独立技能')
         pending, inputs = standalone(home, source, stage, names)
         changes.extend(pending)
-    if remote and ('codex' in hosts or not hosts):
-        pending, inputs = standalone(home, source, stage, CORES, codex=True)
+    if 'codex' in hosts or not hosts:
+        pending, codex_inputs = standalone(home, source, stage, CORES, codex=True)
         changes.extend(pending)
+        inputs.update(codex_inputs)
     summary = f'{plugins} 个插件，{len(changes)-plugins} 项独立 Skill'
     if dry:
         print(f'\n预览完成，待更新 {summary}，未写入目标')

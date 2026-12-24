@@ -64,8 +64,8 @@ def updates(github):
     title = 'GitHub 更新' if github else '本地同步'
     scopes = (['双端插件和各自三项技能', 'Codex 插件和三项技能', 'Antigravity 插件和三项技能',
                '仅两端独立技能（三项）'] if github else
-              ['双端插件和 Antigravity 三项技能', '仅 Codex 插件', 'Antigravity 插件和三项技能',
-               '仅 Antigravity 独立技能（三项）', '仅 Antigravity 独立技能（全量）'])
+              ['双端插件和各自三项技能', 'Codex 插件和三项技能', 'Antigravity 插件和三项技能',
+               '仅两端独立技能（三项）', '独立技能（Antigravity 全量 / Codex 三项）'])
     source = settings()['github' if github else 'source']
     while True:
         print(f'\n当前来源  {source}')

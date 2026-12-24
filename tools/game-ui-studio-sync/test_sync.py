@@ -152,17 +152,22 @@ class Local(unittest.TestCase):
         self.assertNotEqual(sync.latest(self.work),first)
 
     def test_cli_two_accounts(self):
+        repo_skills = (studio.ROOT / '../../skills').resolve()
+        expected = {name: studio.snapshot(repo_skills / name, source=True) for name in studio.CORES}
         for name in ('林 小雨', 'Alice 02'):
             home = self.root / name
-            shutil.copytree(self.source, home/'.codex/skills')
             env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
             result = subprocess.run([sys.executable,'-B','-X','utf8',str(studio.ROOT/'sync.py'),
                                      '--external-agy-check'], cwd=self.work,env=env,encoding='utf8',
                                     capture_output=True,timeout=40)
             self.assertEqual(result.returncode,0,result.stdout + result.stderr)
             self.assertIn(name,result.stdout)
+            self.assertIn(str(repo_skills),result.stdout)
             for base,_ in studio.HOSTS.values():
                 self.assertTrue((home/base/studio.APP/'plugin.json').is_file())
+            for skill_root in (home/'.codex/skills', home/sync.SKILL_ROOT):
+                for core_name, files in expected.items():
+                    self.assertEqual(studio.snapshot(skill_root/core_name), files)
             data = home/'Tools/game-ui-studio-sync'
             self.assertTrue(sync.latest(data))
             self.assertEqual(len(list((data/'dist').glob('*.zip'))),2)
