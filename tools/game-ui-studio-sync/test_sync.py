@@ -47,6 +47,9 @@ class Local(unittest.TestCase):
                 d.mkdir(parents=True)
                 (d / 'stale').write_bytes(b'obsolete')
             (dest / 'private-note.md').write_text('retained',encoding='utf8')
+        old_entry = self.agy / 'skills' / 'game-ui-pipeline'
+        old_entry.mkdir(parents=True)
+        (old_entry / 'SKILL.md').write_text('---\nname: game-ui-pipeline\ndescription: Old\n---\n', encoding='utf8')
         (self.legacy / 'skills' / studio.APP).rename(self.legacy / 'skills' / studio.OLD)
 
     def apply(self, restore=False, dry=False, hosts=('codex','antigravity'), keep=1, all_skills=False):
@@ -174,6 +177,8 @@ class Local(unittest.TestCase):
         last = sync.latest(self.work)
         for d in [self.codex,self.agy]:
             self.assertFalse(list(d.rglob('stale')))
+            self.assertFalse((d/'skills/game-ui-pipeline').exists())
+            self.assertTrue((d/'skills/game-ui-studio/SKILL.md').is_file())
             self.assertTrue((d/'private-note.md').exists())
             self.assertEqual(studio.read_json((d/'plugin.json').read_bytes())['name'],studio.APP)
         for path in (self.work/'dist').glob('*.zip'):

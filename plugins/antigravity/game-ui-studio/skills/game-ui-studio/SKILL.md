@@ -1,5 +1,5 @@
 ---
-name: game-ui-pipeline
+name: game-ui-studio
 description: 统筹游戏 UI 效果图、素材拆层、交互原型和参考图验收。适用于从设计案、截图、素材或已有原型开始的多阶段工作，也可只做指定环节。
 ---
 

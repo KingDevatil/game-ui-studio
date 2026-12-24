@@ -2,6 +2,6 @@
 
 只在涉及本工作台的游戏 UI 任务时使用以下协作约定。
 
-- 多阶段工作从本插件的 `game-ui-pipeline` 开始。单项任务直接读取插件内对应的 `layer-studio`、`interactive-prototype-studio` 或 `ui-reference-regression`。
+- 多阶段工作从本插件的 `game-ui-studio` 开始。单项任务直接读取插件内对应的 `layer-studio`、`interactive-prototype-studio` 或 `ui-reference-regression`。
 - 各阶段的工具选择、用户限制、验收条件与未测项按对应技能当前版本执行。项目专属技能仅在用户专门引用时引入。
 - 保留原始参考图、画幅与交互状态。交接紧裁资产与坐标记录，复核实际交付版本。仅要求单个环节时不自行扩大范围。

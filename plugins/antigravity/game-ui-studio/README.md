@@ -1,6 +1,6 @@
 # 游戏 UI 工作台
 
-Antigravity 插件 ID 为 `game-ui-studio`。保留原入口 [game-ui-pipeline](skills/game-ui-pipeline/SKILL.md)，支持从设计案、参考图、素材或已有原型进入工作流。
+Antigravity 插件 ID 为 `game-ui-studio`。工作流入口为 [game-ui-studio](skills/game-ui-studio/SKILL.md)，支持从设计案、参考图、素材或已有原型进入工作流。
 
 - [生图与拆层](skills/layer-studio/SKILL.md)根据宿主条件选择通道，输出独立素材、坐标记录与预览。
 - [交互原型](skills/interactive-prototype-studio/SKILL.md)处理混合制作、状态联动、测试面板与实际交互。

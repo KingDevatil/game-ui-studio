@@ -15,7 +15,7 @@ APP = 'game-ui-studio'
 OLD = 'game-ui-workbench'
 CORES = ('layer-studio', 'interactive-prototype-studio', 'ui-reference-regression')
 HOSTS = {'codex': ('.codex/plugins', APP),
-         'antigravity': ('.gemini/config/plugins', 'game-ui-pipeline')}
+         'antigravity': ('.gemini/config/plugins', APP)}
 EXCLUDE = {'.git', '.svn', 'node_modules', '.venv', '__pycache__', '.pytest_cache',
            '.mypy_cache', '.ruff_cache', '.DS_Store', 'Thumbs.db', '.idea', '.vscode'}
 MANIFEST = 'plugin.json'
@@ -122,7 +122,7 @@ def validate(root, host, core):
             continue
         text = data.decode('utf-8-sig')
         if path.startswith((f'skills/{entry}/', 'rules/')) or path == 'README.md':
-            require(not any(old in text for old in (OLD, 'codex-layer-studio','doubao-layer-studio')),
+            require(not any(old in text for old in (OLD, 'game-ui-pipeline', 'codex-layer-studio','doubao-layer-studio')),
                     f'旧技能引用 {path}')
         for label in re.findall(r'\]\(([^)\n]+)\)', text):
             ref = label.split('#')[0].strip()
@@ -177,7 +177,7 @@ def compose(host, before, core):
     shared = snapshot(ROOT / 'templates/shared', source=True)
     skeleton[f'skills/{entry}/SKILL.md'] = shared['entry.md'].replace(b'{{entry}}', entry.encode())
     skeleton[f'skills/{entry}/references/handoff.md'] = shared['handoff.md']
-    managed = (*CORES, 'codex-layer-studio', 'doubao-layer-studio')
+    managed = (*CORES, 'game-ui-pipeline', 'codex-layer-studio', 'doubao-layer-studio')
     drop = tuple(f'skills/{name}/' for name in managed)
     out = {}
     for path, data in before.items():
