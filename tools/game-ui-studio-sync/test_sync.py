@@ -200,13 +200,13 @@ class Local(unittest.TestCase):
         self.apply(hosts=('codex',))
         self.assertEqual(studio.snapshot(self.agy),old)
         self.assertFalse((self.codex/'skills/layer-studio/test.zip').exists())
-        self.assertEqual(studio.read_json((self.codex/studio.COMPAT).read_bytes())['version'],'1.1.2')
+        self.assertEqual(studio.read_json((self.codex/studio.COMPAT).read_bytes())['version'],'1.1.3')
         (path/'new.md').unlink()
         self.apply()
         self.assertFalse((self.codex/'skills/layer-studio/new.md').exists())
 
         for file in (self.codex/studio.COMPAT, self.codex/studio.MANIFEST, self.agy/studio.MANIFEST):
-            self.assertEqual(studio.read_json(file.read_bytes())['version'], '1.1.3')
+            self.assertEqual(studio.read_json(file.read_bytes())['version'], '1.1.4')
         last = sync.latest(self.work)
         self.apply()
         self.assertEqual(sync.latest(self.work), last)
