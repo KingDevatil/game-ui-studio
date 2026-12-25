@@ -184,7 +184,9 @@ def build(manifest_path, out, base_dir=None):
             archive.writestr(path, data)
     svg_text = ET.tostring(svg, encoding="unicode")
     (out / "design.svg").write_text(svg_text, encoding="utf-8")
-    (out / "manifest.json").write_text(json.dumps(export_spec, ensure_ascii=False, indent=2), encoding="utf-8")
+    manifest_text = json.dumps(export_spec, ensure_ascii=False, indent=2)
+    for name in ("manifest.json", "manifest-default.json"):
+        (out / name).write_text(manifest_text, encoding="utf-8")
     (out / "report.json").write_text(json.dumps({"canvas": [w, h], "layers": report, "notes": spec.get("notes", []), "ora": "all layers rasterized", "svg": "native editable text and shapes, embedded raster assets; font substitution possible"}, ensure_ascii=False, indent=2), encoding="utf-8")
     template = Path(__file__).with_name("preview.html").read_text(encoding="utf-8")
     # Escape '<' in JSON so user text cannot close the script element.
@@ -192,6 +194,11 @@ def build(manifest_path, out, base_dir=None):
     # SVG is constructed by ElementTree, so all user text and attribute values are escaped.
     template = template.replace("__DESIGN_SVG__", svg_text).replace("__MANIFEST_JSON__", payload)
     (out / "preview.html").write_text(template, encoding="utf-8")
+    shutil.copyfile(Path(__file__).with_name("preview_server.py"), out / "preview_server.py")
+    (out / "open-preview.cmd").write_text(
+        '@echo off\npython -B "%~dp0preview_server.py"\nif errorlevel 1 pause\n',
+        encoding="ascii",
+    )
     return {"output": str(out), "layers": len(prepared), "canvas": [w, h]}
 
 
