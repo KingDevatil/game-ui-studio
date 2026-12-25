@@ -86,6 +86,8 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
 
 ### 1. [layer-studio](skills/layer-studio/SKILL.md) · 素材制作与拆层
 
+生图与改图按当前 Agent 的可用能力选择。其他办公或开发 Agent 可使用已配置的原生图像工具或插件（例如 Cindy Art）。额度耗尽时会先告知用户，确认后才更换来源。见[图像工具接入与回退](skills/layer-studio/routes/other-agents.md)。
+
 从设计案生成效果图，或从现有截图中提取、拆分和重绘素材。需要将素材放回原位时，可按原图槽位检查尺寸、位置和遮挡关系。
 
 - **提供**　原图或设计说明、需要拆出的元素，以及哪些部分允许重绘。

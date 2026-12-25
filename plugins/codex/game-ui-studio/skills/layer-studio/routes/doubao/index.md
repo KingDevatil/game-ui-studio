@@ -10,7 +10,7 @@
 
 - 文生图用 `image_gen`（request_list：prompt / width / height / image_name），支持 `transparent: true` 直接生成透明底新素材。图生图/编辑用 `image_edit`，参考图通过 `image_reference_url_list` 传 **URL**（最多 10 张）；本地图片必须先用 `FileBatchUpload` 上传换取 URL，生成结果返回的 URL 可直接作为下一轮参考图。
 - `image_edit` 无 mask、seed、输出路径、PSD 参数，且**不承诺抠图/透明底能力**。局部编辑、元素提取必须保持原图宽高比（优先直接传原图实测宽高）。
-- `image_name` 用中文、5 字以内、与内容一致。工具同步调用，每个请求只提交一次，失败后按错误信息修正再重试。
+- `image_name` 用中文、5 字以内、与内容一致。工具同步调用，每个请求只提交一次。额度耗尽、未登录或返回结果不明时按[共用规则](../../SKILL.md#来源不可用时)处理；确认原调用失败后才针对错误修订。
 - 查看图片：URL 结果先下载再 `Read`（Windows 用 `curl.exe -L -o <本地路径> "<url>"`，Linux/macOS 用 `curl -L -o <本地路径> "<url>"`）；尺寸用 Pillow 实测，不信任请求尺寸等于返回尺寸。
 - 脚本依赖本机 Python + Pillow；缺失时征得用户同意后仅安装 pillow。
 

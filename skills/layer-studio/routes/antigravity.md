@@ -6,7 +6,8 @@
 
 1. **P1 · Powertools MCP → Codex**：`agy-powertools_external` 可用、已启用、本机 Codex 可用，且能路由到 `codex::*` 时优先使用。若插件不可用、未启用、默认目标非 Codex 且用户锁定了模型覆写（`allowModelOverride: false`），或确认请求未派出，直接转入 P2。
 2. **P2 · 直接委派 Codex CLI**：通过 `run_command` 调用本机 `codex exec`。
-3. **P3 · Google 原生（`image-generator` 子代理）**：用户明确指定 Google，或 P1/P2 均不可用且用户未锁定 Codex 时使用。若 Google 触发频率限制且用户未锁定 Google，改用可用 Codex 通道完成剩余项。
+3. **P3 · Google 原生（`image-generator` 子代理）**：用户明确指定 Google，或 P1/P2 均不可用且用户未锁定 Codex 时使用。
+4. **其他可用工具或插件**：按[其他 Agent 与生图来源](other-agents.md)处理。先执行[来源不可用时的规则](../SKILL.md#来源不可用时)，额度耗尽须告知用户并等待其确认，P1、P2、P3 之间同样如此。辅助探测的 Codex 未登录且并非用户的主用或指定来源，或缺生图能力时，共用该账号或能力的 P1 和 P2 均跳过，继续检查 P3 或其他已就绪路线。
 
 不得因超时、丢失回执或 `stillRunning: true` 重复派单：Powertools 先查 `external_list_workers` 的 `activeWorkers` / `recentWorkers`，CLI 先查 `manage_task` 状态和输出文件。
 
@@ -31,7 +32,7 @@
 
 ## 直接委派 Codex CLI（P2）
 
-1. **环境检查与沙箱边界**：先检查本机 `codex` 可执行文件及版本、登录态与参数帮助（`codex --version`、`codex login status`、`codex exec --help`）。注意 Antigravity 默认终端沙箱无网络且不能访问工作区外路径（如 `~/.codex` 登录态或用户目录 `PATH` 下的 `codex` 可执行文件）；遵循沙箱规则先尝试默认沙箱，如被路径或网络拦截，**仅将单条 `codex` 命令**以 `BypassSandbox: true` 重试（保持 `toolSummary` 一致），不要把建目录、复制文件等准备步骤拼进同一条非沙箱命令。
+1. **环境检查与沙箱边界**：先检查本机 `codex` 可执行文件及版本、登录态与参数帮助（`codex --version`、`codex login status`、`codex exec --help`）。无可执行文件时检查 P3 和其他已就绪来源。未登录时按主用与备选来源的规则处理。注意 Antigravity 默认终端沙箱无网络且不能访问工作区外路径（如 `~/.codex` 登录态或用户目录 `PATH` 下的 `codex` 可执行文件）；遵循沙箱规则先尝试默认沙箱，如被路径或网络拦截，**仅将单条 `codex` 命令**以 `BypassSandbox: true` 重试（保持 `toolSummary` 一致），不要把建目录、复制文件等准备步骤拼进同一条非沙箱命令。
 2. **目录与任务准备（沙箱内完成）**：在当前工作区创建独立任务目录（`<ABS_JOB_DIR>`），将授权参考图复制到其中，用 `write_file` 将完整 UTF-8 指令写入 `<ABS_JOB_DIR>/task.txt`（内容遵循上方 Powertools 第 3 条的 `image_gen` Prompt 硬要求，并明确仅执行本项、不得再委派）。
 3. **直接执行与自动审批友好写法**：`run_command` 每次为独立新会话，优先使用字面量绝对路径直接调用 `codex exec`，避免 `$VAR`、`$(...)`、管道或脚本块，保持前缀匹配可自动审批：
 
@@ -48,7 +49,7 @@ codex exec --cd "<ABS_JOB_DIR>" --sandbox workspace-write --output-last-message 
 1. **调用方式**：通过 `invoke_subagent` 派发内置 `TypeName: "image-generator"` 子代理（Nano Banana），在 `Prompt` 中明确参考图绝对路径、构图/宽高比要求与期望保存位置，**勿套用 Codex 的 `image_gen` 参数**。启动后结束当前轮次等待子代理回信，不轮询 `manage_subagents`。
 2. **上下文修订**：同一元素的迭代优先通过 `send_message` 发送给原 `image-generator` 的 `conversationId`，每元素仍遵守最多 2 轮上限。
 3. **透明通道实测与降级**：收到输出路径后复制到任务目录，用 `read_file` 与 Pillow 实测尺寸与 alpha。Google 原生输出常不保证真透明；若实测 `alpha_min == 255`，不要反复要求真 alpha，改为生成高对比纯色底（绿 `#00FF00` 或品红 `#FF00FF`），再衔接 `scripts/chroma_key.py` 或 `scripts/asset_post.py` 键控去底与残边清理。
-4. **限频处理**：遇到频率限制时尊重等待提示，不循环调用；若用户未锁定 Google，改用可用 Codex 通道继续处理未完成项。
+4. **限频处理**：临时限频遵照原服务的等待提示处理。明确额度耗尽时先告知用户并等确认；仅凭 429 无法区分时，说明状态并等待用户决定是否更换来源。
 
 ## 本地预览与下游验收补充
 
