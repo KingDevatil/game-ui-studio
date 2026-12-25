@@ -4,6 +4,7 @@ import base64
 import copy
 import io
 import json
+import math
 import shutil
 import xml.etree.ElementTree as ET
 import zipfile
@@ -16,6 +17,25 @@ def png(image):
     buf = io.BytesIO()
     image.save(buf, format="PNG")
     return buf.getvalue()
+
+
+def composite_scaled_image(raster, image, x, y, scale):
+    if scale == 1:
+        raster.alpha_composite(image, (x, y))
+        return
+    width = max(1, round(image.width * scale))
+    height = max(1, round(image.height * scale))
+    left, top = max(0, -x), max(0, -y)
+    right, bottom = min(width, raster.width - x), min(height, raster.height - y)
+    if left >= right or top >= bottom:
+        return
+    # Sample only the visible part of the scaled image.
+    source_box = (
+        left / width * image.width, top / height * image.height,
+        right / width * image.width, bottom / height * image.height,
+    )
+    clipped = image.resize((right - left, bottom - top), Image.Resampling.LANCZOS, box=source_box)
+    raster.alpha_composite(clipped, (x + left, y + top))
 
 
 def build(manifest_path, out, base_dir=None):
@@ -40,8 +60,8 @@ def build(manifest_path, out, base_dir=None):
             raise ValueError("Opacity must be 0..1")
         x, y = int(layer.get("x", 0)), int(layer.get("y", 0))
         scale = float(layer.get("scale", 1))
-        if scale <= 0:
-            raise ValueError("Scale must be > 0")
+        if not math.isfinite(scale) or scale <= 0:
+            raise ValueError("Scale must be finite and > 0")
         item = {"id": layer["id"], "name": layer["name"], "type": layer["type"]}
         if layer["type"] == "image":
             src = (asset_root / layer["src"]).resolve()
@@ -63,8 +83,7 @@ def build(manifest_path, out, base_dir=None):
             if layer.get("require_alpha") and (low == 255 or high == 0):
                 raise ValueError(f"{layer['id']}: expected nonempty subject with transparent pixels")
             raster = Image.new("RGBA", (w, h))
-            placed = im if scale == 1 else im.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.Resampling.LANCZOS)
-            raster.alpha_composite(placed, (x, y))
+            composite_scaled_image(raster, im, x, y, scale)
             asset = png(im)
             font_file = None
         elif layer["type"] in ("rect", "ellipse", "line"):

@@ -33,7 +33,7 @@ function applyView(){
 }
 function centerAt(nextScale){
  const r=workspace.getBoundingClientRect();
- scale=clamp(nextScale,MIN_SCALE,MAX_SCALE);
+ scale=Math.min(nextScale,MAX_SCALE);
  tx=(r.width-viewW*scale)/2;
  ty=(r.height-viewH*scale)/2;
  applyView();
@@ -49,7 +49,7 @@ function zoomAt(nextScale,clientX,clientY){
  const r=workspace.getBoundingClientRect();
  const mx=clientX-r.left, my=clientY-r.top;
  const cx=(mx-tx)/scale, cy=(my-ty)/scale;
- const ns=clamp(nextScale,MIN_SCALE,MAX_SCALE);
+ const ns=clamp(nextScale,Math.min(scale,MIN_SCALE),MAX_SCALE);
  tx=mx-cx*ns;
  ty=my-cy*ns;
  scale=ns;
@@ -143,6 +143,7 @@ function drawSelection(l){
 }
 
 function pushHistory(snap){
+ wheelUndoLayer=null;
  history.push(snap??structuredClone(spec));
  if(history.length>50)history.shift();
  undoBtn.disabled=history.length===0;
@@ -150,6 +151,7 @@ function pushHistory(snap){
 
 function undo(){
  if(!history.length)return;
+ wheelUndoLayer=null;
  const activeId=active?.id??null;
  spec=history.pop();
  undoBtn.disabled=history.length===0;
@@ -235,7 +237,7 @@ function move(l,x,y){
 function scaleLayer(l,nextScale,recordHistory=false){
  const s0=layerScale(l);
  const s1=roundScale(clamp(nextScale,MIN_SCALE,MAX_SCALE));
- if(Math.abs(s1-s0)<1e-6)return;
+ if(Math.abs(s1-s0)<1e-6)return false;
  if(recordHistory)pushHistory();
  const b=localBounds(l);
  if(b){
@@ -247,6 +249,7 @@ function scaleLayer(l,nextScale,recordHistory=false){
  update(l);
  syncRowFields(l);
  if(active===l)select(l);
+ return true;
 }
 
 svg.setAttribute('tabindex','0');
@@ -259,8 +262,9 @@ workspace.addEventListener('wheel',e=>{
  if(active&&active.visible!==false){
   const now=Date.now();
   const shouldPush=wheelUndoLayer!==active.id||now-wheelUndoAt>400;
-  wheelUndoLayer=active.id;wheelUndoAt=now;
-  scaleLayer(active,layerScale(active)*factor,shouldPush);
+  if(scaleLayer(active,layerScale(active)*factor,shouldPush)){
+   wheelUndoLayer=active.id;wheelUndoAt=now;
+  }
  }else{
   zoomAt(scale*factor,e.clientX,e.clientY);
  }
@@ -406,6 +410,7 @@ function render(){
    scaleLayer(l,v,false);
   });
   si.min=MIN_SCALE;si.max=MAX_SCALE;si.step=0.05;
+  si.addEventListener('blur',()=>{si.value=layerScale(l)});
   sl.append(si);coords.append(sl);
   row.append(coords);
   const op=document.createElement('label');op.className='opacity';op.textContent='透明度 ';
@@ -482,7 +487,7 @@ jsonFile.onchange=async e=>{
    if(Number.isFinite(Number(src.y)))l.y=Math.round(Number(src.y));
    if(src.scale!==undefined){
     const sc=Number(src.scale);
-    if(Number.isFinite(sc)&&sc>0)l.scale=roundScale(clamp(sc,MIN_SCALE,MAX_SCALE));
+    if(Number.isFinite(sc)&&sc>0)l.scale=sc;
    }else{
     l.scale=1;
    }

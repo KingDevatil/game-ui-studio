@@ -26,6 +26,6 @@
 }
 ```
 
-图像必须与画布尺寸一致；脚本不会修改其像素尺寸。x/y 表示图层偏移。图层可使用 visible（默认 true）和 opacity（0–1）。文字仅支持单行，需多行时分成多个 text 图层。脚本复制图片和用于栅格化的字体，使 manifest 可重放。SVG 不嵌入字体。
+图像必须与画布尺寸一致；脚本不会修改其像素尺寸。x/y 表示图层偏移，scale 表示图层缩放倍率（默认 1，大于 0）。图层可使用 visible（默认 true）和 opacity（0–1）。文字仅支持单行，需多行时分成多个 text 图层。脚本复制图片和用于栅格化的字体，使 manifest 可重放。SVG 不嵌入字体。
 
 `report.json` 记录 alpha 范围、输出尺寸和说明。`transparent_fraction` 沿用旧口径，统计所有 alpha 小于 255 的像素；`fully_transparent_fraction` 统计 alpha 为 0，`semi_transparent_fraction` 统计 0 与 255 之间的像素。`chroma_key.py`、`asset_post.py`、`sheet_split.py` 均与该三项口径保持一致（`asset_post.py` 顶层报告最终输出 PNG 的比例，并附阈值前后整画布统计）。重打包从预览导出的 `manifest-edited.json` 时，如文件未放回原导出目录，可通过 `pack_layers.py --base-dir <原导出目录>` 解析相对素材与字体路径。用这些数据定位疑点，并在黑、白底上检查有效轮廓。ORA 打包包含 stack.xml、mergedimage.png、缩略图和真实逐层 PNG。PNG 合成及 ORA 中的文字是栅格化版本。SVG 保留 text。
