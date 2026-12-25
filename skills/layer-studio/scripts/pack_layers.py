@@ -39,6 +39,9 @@ def build(manifest_path, out, base_dir=None):
         if not 0 <= opacity <= 1:
             raise ValueError("Opacity must be 0..1")
         x, y = int(layer.get("x", 0)), int(layer.get("y", 0))
+        scale = float(layer.get("scale", 1))
+        if scale <= 0:
+            raise ValueError("Scale must be > 0")
         item = {"id": layer["id"], "name": layer["name"], "type": layer["type"]}
         if layer["type"] == "image":
             src = (asset_root / layer["src"]).resolve()
@@ -60,7 +63,8 @@ def build(manifest_path, out, base_dir=None):
             if layer.get("require_alpha") and (low == 255 or high == 0):
                 raise ValueError(f"{layer['id']}: expected nonempty subject with transparent pixels")
             raster = Image.new("RGBA", (w, h))
-            raster.alpha_composite(im, (x, y))
+            placed = im if scale == 1 else im.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.Resampling.LANCZOS)
+            raster.alpha_composite(placed, (x, y))
             asset = png(im)
             font_file = None
         elif layer["type"] in ("rect", "ellipse", "line"):
@@ -69,10 +73,10 @@ def build(manifest_path, out, base_dir=None):
             fill = layer.get("fill", "#ffffff")
             fill = None if fill == "none" else fill
             stroke = layer.get("stroke")
-            stroke_width = int(layer.get("stroke_width", 1))
-            box = (x, y, x + layer.get("width", 0), y + layer.get("height", 0))
+            stroke_width = max(1, round(int(layer.get("stroke_width", 1)) * scale))
+            box = (x, y, x + layer.get("width", 0) * scale, y + layer.get("height", 0) * scale)
             if layer["type"] == "rect":
-                draw.rounded_rectangle(box, radius=layer.get("radius", 0), fill=fill, outline=stroke, width=stroke_width)
+                draw.rounded_rectangle(box, radius=layer.get("radius", 0) * scale, fill=fill, outline=stroke, width=stroke_width)
             elif layer["type"] == "ellipse":
                 draw.ellipse(box, fill=fill, outline=stroke, width=stroke_width)
             else:
@@ -83,9 +87,9 @@ def build(manifest_path, out, base_dir=None):
             if "\n" in layer["text"]:
                 raise ValueError("Use one text layer per line")
             font_file = (asset_root / layer["font_path"]).resolve()
-            font = ImageFont.truetype(str(font_file), int(layer["font_size"]))
+            font = ImageFont.truetype(str(font_file), max(1, round(int(layer["font_size"]) * scale)))
             raster = Image.new("RGBA", (w, h))
-            ImageDraw.Draw(raster).text((x, y), layer["text"], font=font, fill=layer.get("fill", "#111111"), anchor="ls", stroke_width=int(layer.get("stroke_width",0)), stroke_fill=layer.get("stroke"))
+            ImageDraw.Draw(raster).text((x, y), layer["text"], font=font, fill=layer.get("fill", "#111111"), anchor="ls", stroke_width=round(int(layer.get("stroke_width",0)) * scale), stroke_fill=layer.get("stroke"))
             asset = None
         else:
             raise ValueError("Unsupported layer type")
@@ -106,7 +110,9 @@ def build(manifest_path, out, base_dir=None):
         opacity = float(layer.get("opacity", 1))
         visible = layer.get("visible", True)
         x, y = int(layer.get("x", 0)), int(layer.get("y", 0))
-        group = ET.SubElement(svg, "g", {"id": layer["id"], "opacity": str(opacity), "transform": f"translate({x} {y})", "visibility": "visible" if visible else "hidden"})
+        scale = float(layer.get("scale", 1))
+        tf = f"translate({x} {y})" if scale == 1 else f"translate({x} {y}) scale({scale})"
+        group = ET.SubElement(svg, "g", {"id": layer["id"], "opacity": str(opacity), "transform": tf, "visibility": "visible" if visible else "hidden"})
         ET.SubElement(group, "title").text = layer["name"]
         if asset is not None:
             asset_name = f"assets/{index:02d}.png"
