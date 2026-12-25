@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import secrets
 import tempfile
 import webbrowser
@@ -16,6 +17,8 @@ def serve(directory, open_browser=True):
     route = "/" + secrets.token_urlsafe(24)
     preview_path = route + "/preview.html"
     config_path = route + "/manifest.json"
+    directory_path = route + "/open-directory"
+    open_directory = getattr(os, "startfile", None)
     marker = "const linkedProject=/*PROJECT_CONFIG*/null;"
     if marker not in preview:
         raise ValueError("Repackage this export to use local preview saving")
@@ -50,13 +53,30 @@ def serve(directory, open_browser=True):
             try:
                 layout = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
                 check_layout(layout)
-                linked = json.dumps({"url": config_path, "layout": layout}, ensure_ascii=True, allow_nan=False)
+                project = {"url": config_path, "layout": layout}
+                if open_directory is not None:
+                    project["directoryUrl"] = directory_path
+                linked = json.dumps(project, ensure_ascii=True, allow_nan=False)
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 self.reply(500, "无法读取当前配置 manifest.json".encode())
                 return
             linked = linked.replace("<", "\\u003c")
             page = preview.replace(marker, f"const linkedProject={linked};", 1)
             self.reply(200, page.encode("utf-8"), "text/html; charset=utf-8")
+
+        def do_POST(self):
+            if self.path != directory_path or self.headers.get("Host") != authority or open_directory is None:
+                self.reply(404)
+                return
+            if self.headers.get("Origin") != origin:
+                self.reply(403)
+                return
+            try:
+                open_directory(directory)
+            except OSError:
+                self.reply(500)
+                return
+            self.reply(204)
 
         def do_PUT(self):
             if self.path != config_path or self.headers.get("Host") != authority:

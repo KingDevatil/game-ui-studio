@@ -54,5 +54,5 @@ codex exec --cd "<ABS_JOB_DIR>" --sandbox workspace-write --output-last-message 
 ## 本地预览与下游验收补充
 
 - **复核产物**：用 `read_file` 检查 `composite.png` 及黑/白底质检图，核对轮廓、透明孔洞与对齐。
-- **浏览器实操预览**：Windows 沙箱内启动的本地 HTTP 服务无法被后续命令、用户浏览器或 `browser` 子代理访问。仅自测时在同一命令内启停；需用户打开或交由 `browser` 子代理实操 `preview.html` 时，须以 `BypassSandbox: true` 单独启动静态服务并在验收后关闭。
+- **浏览器实操预览**：Windows 沙箱内启动的本地 HTTP 服务无法被后续命令、用户浏览器或 `browser` 子代理访问。仅自测时在同一命令内启停；需用户打开或交由 `browser` 子代理实操 `preview.html` 时，按宿主权限单独从导出目录启动 `preview_server.py`，用其返回地址验收项目保存。需要交接可回写预览时，提供项目预览入口。
 - **下游参考图交接**：需交由 `browser` 子代理或 `ui-reference-regression` 对照复核时，按宿主规则将原始效果图暂存至 `<Artifact Directory Path>/browser_sandbox/references/`。
