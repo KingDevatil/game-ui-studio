@@ -105,10 +105,21 @@ class Regression(unittest.TestCase):
         canvas = Image.new("RGB", (300,160), "#192032")
         draw = ImageDraw.Draw(canvas)
         draw.rounded_rectangle((40,50,199,97),radius=12,fill="#26aa5c")
-        try:
-            font = ImageFont.truetype(r"C:\Windows\Fonts\msyh.ttc",20)
+        for font_path in (
+            r"C:\Windows\Fonts\msyh.ttc",
+            r"C:\Windows\Fonts\simhei.ttf",
+            "/System/Library/Fonts/PingFang.ttc",
+            "/System/Library/Fonts/STHeiti Medium.ttc",
+            "NotoSansCJK-Regular.ttc",
+            "NotoSansCJKsc-Regular.otf",
+        ):
+            try:
+                font = ImageFont.truetype(font_path, 20)
+            except OSError:
+                continue
             label = "确认"
-        except OSError:
+            break
+        else:
             font = ImageFont.load_default()
             label = "OK"
         draw.text((120,74), label, font=font, anchor="mm")

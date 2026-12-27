@@ -5,6 +5,7 @@ import copy
 import io
 import json
 import math
+import os
 import shutil
 import xml.etree.ElementTree as ET
 import zipfile
@@ -199,6 +200,16 @@ def build(manifest_path, out, base_dir=None):
         '@echo off\npython -B "%~dp0preview_server.py"\nif errorlevel 1 pause\n',
         encoding="ascii",
     )
+    launcher = out / "open-preview.command"
+    with launcher.open("w", encoding="utf-8", newline="\n") as script:
+        script.write(
+            '#!/bin/sh\n'
+            'set -eu\n'
+            'SCRIPT_DIR="$(CDPATH= cd -- "$(dirname "$0")" >/dev/null && pwd)" || exit 1\n'
+            'exec python3 -B "$SCRIPT_DIR/preview_server.py"\n'
+        )
+    if os.name == "posix":
+        launcher.chmod(0o755)
     return {"output": str(out), "layers": len(prepared), "canvas": [w, h]}
 
 
