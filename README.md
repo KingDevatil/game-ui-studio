@@ -121,11 +121,14 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
 > [!WARNING]
 > GitHub 更新会完整替换所选插件和同名独立技能目录，包括本机改动。需要保留的文件请先另存。预览和执行会分别读取默认分支的最新提交。两种同步方式都不会向 GitHub 推送文件。
 
-### 首次安装（Windows）
+### 首次安装（Windows / macOS）
 
-1. 准备 Python 3.10+，可运行 `python --version` 检查。公开仓库支持免登录下载和[手动安装](#install)。如果要按下文使用维护菜单的 **GitHub 更新**，请另装 GitHub CLI。该功能通过 `gh api` 下载归档，首次使用时可运行 `gh auth login` 完成 CLI 认证，普通 GitHub 账号即可。仅使用本地同步时可以跳过 GitHub CLI。
+1. 先运行 `python --version`（Windows）或 `python3 --version`（macOS）确认可用的 Python 3.9+。macOS 系统自带的 `/usr/bin/python3` 关联 Xcode 或 Command Line Tools，若未安装请先按系统提示安装 Command Line Tools 或另行安装 Python 3.9+。公开仓库支持免登录下载和[手动安装](#install)。如果要按下文使用维护菜单的 **GitHub 更新**，请另装 GitHub CLI。该功能通过 `gh api` 下载归档，首次使用时可运行 `gh auth login` 完成 CLI 认证，普通 GitHub 账号即可。仅使用本地同步时可以跳过 GitHub CLI。
 2. 在本仓库点 **Code → Download ZIP**，解压到方便长期保留的位置。也可以克隆仓库。
-3. 进入 `tools\game-ui-studio-sync`，双击 **维护菜单.cmd**。输入编号后按回车，`0` 返回上级，在主菜单输入 `0` 退出。
+3. 进入 `tools/game-ui-studio-sync`：Windows 双击 **维护菜单.cmd**，macOS 双击 **维护菜单.command**。
+   - **执行权限**：若提示无权限运行，在当前工具目录的终端执行 `chmod +x ./*.command`（在仓库根目录执行时用 `chmod +x tools/game-ui-studio-sync/*.command`）。
+   - **Gatekeeper 拦截**：若 macOS 提示无法打开或来自未验证开发者，请前往 **系统设置 → 隐私与安全性** 放行（macOS Sequoia 及更新版本不再保证右键“打开”必然生效）。
+   输入编号后按回车，`0` 返回上级，在主菜单输入 `0` 退出。
 4. 依次选 **2 GitHub 更新 → 1 双端插件和各自三项技能 → 1 预览差异**。核对提交号、目标目录和文件变动。只装一端时，在选择更新范围时改选 **2 Codex** 或 **3 Antigravity**。
 5. 预览结束后仍在操作菜单，输入 **2 执行更新**，确认范围后输入 `Y`。看到成功提示后，重新打开对应宿主的会话。
 6. 回到主菜单，选 **4 工具与检查 → 1 查看版本、配置与离线包** 核对安装结果。想从桌面直接打开菜单，选 **4 → 3 创建桌面菜单快捷方式**。
@@ -159,13 +162,13 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
 
 ### 快捷方式与配置
 
-| 双击工具目录中的文件 | 用途 |
+| 双击工具目录中的文件（Windows `.cmd` / macOS `.command`） | 用途 |
 | --- | --- |
-| `维护菜单.cmd` | 打开完整菜单，适合先预览再操作 |
-| `预览差异.cmd` / `一键更新.cmd` | 预览 / 直接执行本地双端同步（双端插件与双端三项独立技能） |
-| `预览GitHub更新.cmd` / `从GitHub更新.cmd` | 预览 / 直接执行 GitHub 双端更新 |
-| `全量同步独立Skill.cmd` | 同步独立技能（Antigravity 全部非系统技能，Codex 三项核心技能），不更新插件 |
-| `回退上次更新.cmd` | 预览上次变动并确认回退 |
+| `维护菜单.cmd` / `维护菜单.command` | 打开完整菜单，适合先预览再操作 |
+| `预览差异.cmd` / `一键更新.cmd`（macOS 对应 `.command`） | 预览 / 直接执行本地双端同步（双端插件与双端三项独立技能） |
+| `预览GitHub更新.cmd` / `从GitHub更新.cmd`（macOS 对应 `.command`） | 预览 / 直接执行 GitHub 双端更新 |
+| `全量同步独立Skill.cmd` / `全量同步独立Skill.command` | 同步独立技能（Antigravity 全部非系统技能，Codex 三项核心技能），不更新插件 |
+| `回退上次更新.cmd` / `回退上次更新.command` | 预览上次变动并确认回退 |
 
 桌面上的 **游戏 UI 工作台维护菜单** 打开菜单，**更新游戏 UI 工作台** 直接执行本地双端同步（默认从仓库 `skills/` 更新双端插件与各自三项独立技能）。可分别通过 **4 → 3** 和 **4 → 4** 创建。移动工具目录后请重新创建快捷方式。
 

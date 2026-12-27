@@ -1,6 +1,5 @@
 """Download one default-branch snapshot without checking out or executing repository code."""
 import ntpath
-import ntpath
 from pathlib import PureWindowsPath
 import re
 import shutil

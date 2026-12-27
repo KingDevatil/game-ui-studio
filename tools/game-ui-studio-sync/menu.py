@@ -1,4 +1,4 @@
-"""Interactive Windows console for the same commands used by the standalone launchers."""
+"""Interactive console for the same commands used by the standalone launchers."""
 from collections import deque
 from datetime import datetime
 import os
@@ -147,6 +147,13 @@ def status():
         print('  ', path.name)
 
 
+def shortcut_command(mode=None):
+    args = [mode] if mode else []
+    if sys.platform == 'win32':
+        return ['cmd.exe', '/d', '/c', r'.\创建桌面快捷方式.cmd', *args]
+    return ['/bin/sh', str(ROOT / '创建桌面快捷方式.command'), *args]
+
+
 def utilities():
     while True:
         key = choose('工具与检查', ['查看版本、配置与离线包', '运行维护工具自测（隔离目录）',
@@ -158,7 +165,7 @@ def utilities():
         elif key == 2:
             run('维护工具自测', [*PYTHON, '-m', 'unittest', '-b', '-v', 'test_sync', 'test_remote', 'test_menu'])
         elif key in (3,4):
-            run('创建桌面快捷方式', ['cmd.exe','/d','/c',r'.\创建桌面快捷方式.cmd', *(['menu'] if key == 3 else [])])
+            run('创建桌面快捷方式', shortcut_command('menu' if key == 3 else None))
         else:
             print((ROOT/'使用说明.md').read_text(encoding='utf-8-sig'))
 

@@ -1,4 +1,4 @@
-"""Local Game UI Studio packager. Python 3.10+, standard library only."""
+"""Local Game UI Studio packager. Python 3.9+, standard library only."""
 from __future__ import annotations
 import hashlib
 import json
@@ -8,6 +8,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
@@ -139,8 +140,30 @@ def validate(root, host, core):
 
 
 def agy_cli():
-    exe = Path(os.environ.get('LOCALAPPDATA', '')) / 'agy/bin/agy.exe'
-    return str(exe) if exe.is_absolute() and exe.is_file() else shutil.which('agy')
+    if sys.platform == 'win32':
+        local = os.environ.get('LOCALAPPDATA')
+        if local:
+            exe = Path(local) / 'agy' / 'bin' / 'agy.exe'
+            if exe.is_absolute() and exe.is_file():
+                return str(exe)
+        return shutil.which('agy')
+    found = shutil.which('agy')
+    if found:
+        return found
+    home = Path.home()
+    candidates = [
+        home / '.local' / 'bin' / 'agy',
+        home / '.gemini' / 'antigravity-cli' / 'bin' / 'agy',
+        home / '.antigravity' / 'antigravity' / 'bin' / 'agy',
+        Path('/opt/homebrew/bin/agy'),
+        Path('/usr/local/bin/agy'),
+    ]
+    if sys.platform == 'darwin':
+        candidates.append(Path('/Applications/Antigravity.app/Contents/Resources/app/bin/agy'))
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return None
 
 
 def agy_validate(root):

@@ -252,6 +252,44 @@ class Local(unittest.TestCase):
             self.apply(restore=True)
         self.assertTrue(self.codex.is_dir())
 
+    def test_agy_cli_windows(self):
+        exe = self.root / 'LocalApp' / 'agy' / 'bin' / 'agy.exe'
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b'fake')
+        with patch.object(studio.sys, 'platform', 'win32'), \
+             patch.dict(os.environ, {'LOCALAPPDATA': str(self.root / 'LocalApp')}, clear=False), \
+             patch.object(studio.shutil, 'which', return_value=None):
+            self.assertEqual(studio.agy_cli(), str(exe))
+
+    def test_agy_cli_macos_fallback_and_which(self):
+        fake_home = self.root / 'mac-home'
+        agy = fake_home / '.local' / 'bin' / 'agy'
+        agy.parent.mkdir(parents=True)
+        agy.write_text('#!/bin/sh\n', encoding='utf8')
+        agy.chmod(0o755)
+        with patch.object(studio.sys, 'platform', 'darwin'), \
+             patch.object(studio.shutil, 'which', return_value='/opt/custom/agy'):
+            self.assertEqual(studio.agy_cli(), '/opt/custom/agy')
+        with patch.object(studio.sys, 'platform', 'darwin'), \
+             patch.object(studio.shutil, 'which', return_value=None), \
+             patch.object(studio.Path, 'home', return_value=fake_home), \
+             patch.object(studio.os, 'access', side_effect=lambda p, m: Path(p) == agy):
+            self.assertEqual(studio.agy_cli(), str(agy))
+
+    def test_cli_home_only_on_posix(self):
+        if os.name == 'nt':
+            self.skipTest('POSIX HOME-only test')
+        home = self.root / '仅 HOME 用户'
+        env = dict(os.environ, HOME=str(home))
+        env.pop('USERPROFILE', None)
+        env.pop('LOCALAPPDATA', None)
+        result = subprocess.run([sys.executable, '-B', '-X', 'utf8', str(studio.ROOT / 'sync.py'),
+                                 '--dry-run', '--external-agy-check'],
+                                cwd=self.work, env=env, encoding='utf8',
+                                capture_output=True, timeout=40)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(str(home), result.stdout)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
