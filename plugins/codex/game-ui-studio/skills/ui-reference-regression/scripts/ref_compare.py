@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """参考图对照。规格与示例见 references/measurement.md。依赖 Pillow 和 NumPy。"""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -20,9 +21,61 @@ def load_font(size):
                 pass
     return ImageFont.load_default()
 
+def confirmed_revision(state_path, reference, background):
+    """Bind a measurement to an approved page snapshot, including its inputs."""
+    state_path = Path(state_path).resolve()
+    root = state_path.parent
+    state = json.loads(state_path.read_text(encoding="utf-8-sig"))
+    if state.get("schema") != 1:
+        raise ValueError("不支持的交接记录版本")
+    matches = [s for s in state["screens"] if (root / s["preview"]).resolve() == Path(reference).resolve()]
+    if len(matches) != 1:
+        raise ValueError("请指定交接记录中唯一对应此页面和状态的预览文件")
+    screen = matches[0]
+    baseline = screen["baseline"]
+    if baseline["status"] != "confirmed" or not baseline.get("evidence"):
+        raise ValueError("此版本的视觉基准尚未确认")
+    if (baseline.get("background") or "").lower() != (background or "").lower():
+        raise ValueError("合成背景与确认记录不符")
+    hashes = screen["sha256"]
+    if screen["preview"] not in hashes or screen["manifest"] not in hashes:
+        raise ValueError("缺少预览或配置摘要")
+    for name, digest in hashes.items():
+        path = (root / name).resolve()
+        if not path.is_relative_to(root) or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"基准或素材已改变，需重新核对并确认 {name}")
+    manifest = root / screen["manifest"]
+    layout = json.loads(manifest.read_text(encoding="utf-8-sig"))
+    for layer in layout["layers"]:
+        field = {"image": "src", "text": "font_path"}.get(layer["type"])
+        if field and (manifest.parent / layer[field]).relative_to(root).as_posix() not in hashes:
+            raise ValueError("交接记录缺少素材摘要")
+    if not screen["revision"]:
+        raise ValueError("交接记录缺少版本")
+    return screen["revision"]
+
+
+def flatten(image, background):
+    """Composite both inputs on the same matte. Preserve reference coverage separately."""
+    if background is not None:
+        if len(background) != 7 or not background.startswith("#") or any(
+                c not in "0123456789abcdefABCDEF" for c in background[1:]):
+            raise ValueError("--background 需指定 #RRGGBB")
+    if "A" not in image.getbands() and "transparency" not in image.info:
+        return image.convert("RGB"), None
+    rgba = image.convert("RGBA")
+    alpha = rgba.getchannel("A")
+    if alpha.getextrema()[0] == 255:
+        return rgba.convert("RGB"), None
+    if background is None:
+        raise ValueError("透明图片需用 --background '#RRGGBB' 指定与实测一致的背景")
+    base = Image.new("RGBA", rgba.size, background)
+    return Image.alpha_composite(base, rgba).convert("RGB"), np.asarray(alpha) > 0
+
+
 # ---------------- grid ----------------
 def cmd_grid(a):
-    im = Image.open(a.img).convert("RGB")
+    im, _ = flatten(Image.open(a.img), a.background)
     d = ImageDraw.Draw(im)
     font = load_font(max(12, a.step // 4))
     w, h = im.size
@@ -81,7 +134,7 @@ def hexc(rgb):
 def gray(arr):
     return (arr[..., 0] * 0.299 + arr[..., 1] * 0.587 + arr[..., 2] * 0.114).astype(np.float32)
 
-def ncc_search(img_g, tpl_g, cx, cy, radius):
+def ncc_search(img_g, tpl_g, cx, cy, radius, mask=None):
     """在 img_g 中以 (cx,cy) 为模板左上角期望位置，半径 radius 内做归一化互相关（FFT + 积分图）。"""
     th, tw = tpl_g.shape
     H, W = img_g.shape
@@ -92,21 +145,37 @@ def ncc_search(img_g, tpl_g, cx, cy, radius):
     win = img_g[y0:y1 + th, x0:x1 + tw].astype(np.float64)
     wh, ww = win.shape
     t = tpl_g.astype(np.float64)
-    t -= t.mean()
+    if mask is not None:
+        if mask.sum() < 4:
+            return None
+        t = np.where(mask, t - t[mask].mean(), 0.)
+    else:
+        t -= t.mean()
     tn = math.sqrt(float((t*t).sum()))
     if tn <= 1e-6:
         return None
     fh = 1 << (wh - 1).bit_length()
     fw = 1 << (ww - 1).bit_length()
-    conv = np.fft.irfft2(np.fft.rfft2(win, (fh, fw), axes=(0, 1)) * np.fft.rfft2(t[::-1, ::-1], (fh, fw), axes=(0, 1)), (fh, fw), axes=(0, 1))
-    num = conv[th - 1:wh, tw - 1:ww]
-    s1 = np.pad(win, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
-    s2 = np.pad(win * win, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
-    sv = s1[th:, tw:] - s1[:-th, tw:] - s1[th:, :-tw] + s1[:-th, :-tw]
-    sv2 = s2[th:, tw:] - s2[:-th, tw:] - s2[th:, :-tw] + s2[:-th, :-tw]
-    var = np.maximum(0.0, sv2 - (sv * sv) / (th * tw))
+    def fft(arr):
+        return np.fft.rfft2(arr, (fh, fw), axes=(0, 1))
+
+    def correlate(a, b):
+        return np.fft.irfft2(a*b, (fh, fw), axes=(0, 1))[th-1:wh, tw-1:ww]
+
+    spectrum = fft(win)
+    num = correlate(spectrum, fft(t[::-1, ::-1]))
+    if mask is None:
+        def areas(values):
+            s = np.pad(values, ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+            return s[th:, tw:] - s[:-th, tw:] - s[th:, :-tw] + s[:-th, :-tw]
+        sv, sv2, count = areas(win), areas(win*win), th*tw
+    else:
+        # Apply the same template mask at every candidate position.
+        weights = fft(mask[::-1, ::-1])
+        sv, sv2, count = correlate(spectrum, weights), correlate(fft(win*win), weights), mask.sum()
+    var = np.maximum(0.0, sv2 - (sv * sv) / count)
     # 纯色窗口没有可定义的相关系数。避免浮点残差被近零分母放大。
-    valid = var > 1e-6 * th * tw
+    valid = var > 1e-6 * count
     if not valid.any():
         return None
     score = np.full_like(num, -np.inf)
@@ -119,19 +188,28 @@ def ncc_search(img_g, tpl_g, cx, cy, radius):
     return x0 + int(ix), y0 + int(iy), max(-1., float(score[iy, ix]))
 
 
-def match_element(ref_arr, shot_g, box, radius, scales, score_pass=.75):
+def match_element(ref_arr, shot_g, box, radius, scales, score_pass=.75, coverage=None):
     x, y, w, h = box
     tpl = Image.fromarray(ref_arr[y:y+h, x:x+w])
-    if min(w, h) < 4 or gray(np.asarray(tpl)).std() < 1.0:
+    mask = coverage[y:y+h, x:x+w] if coverage is not None else None
+    mask_image = Image.fromarray(mask) if mask is not None and not mask.all() else None
+    values = gray(np.asarray(tpl))
+    if mask_image is not None:
+        values = values[mask]
+    if min(w, h) < 4 or values.size < 4 or values.std() < 1.0:
         return None
     ds = 2 if w * h > 6000 else 1
 
     def candidate(tw, th, center, rad, step):
-        tg = gray(np.asarray(tpl.resize((tw, th), Image.BILINEAR)))
+        # Nearest sampling prevents excluded colors bleeding into scaled templates.
+        method = Image.NEAREST if mask_image is not None else Image.BILINEAR
+        tg = gray(np.asarray(tpl.resize((tw, th), method)))
+        selected = (np.asarray(mask_image.resize((tw, th), Image.NEAREST))[::step, ::step]
+                    if mask_image is not None else None)
         cx = round((center[0] - tw/2) / step)
         cy = round((center[1] - th/2) / step)
         res = ncc_search(shot_g[::step, ::step], tg[::step, ::step],
-                         cx, cy, math.ceil(rad / step))
+                         cx, cy, math.ceil(rad / step), selected)
         if res is None:
             return None
         mx, my, score = res
@@ -179,7 +257,8 @@ def match_element(ref_arr, shot_g, box, radius, scales, score_pass=.75):
     if (best["w"], best["h"]) != (w, h) and best["score"] < 1 - 1e-8:
         pad = 3
         H, W = shot_g.shape
-        if x >= pad and y >= pad and x+w+pad <= W and y+h+pad <= H:
+        if (x >= pad and y >= pad and x+w+pad <= W and y+h+pad <= H and
+                (coverage is None or coverage[y-pad:y+h+pad, x-pad:x+w+pad].all())):
             outer = Image.fromarray(ref_arr[y-pad:y+h+pad, x-pad:x+w+pad])
 
             def edge_match(m):
@@ -227,6 +306,10 @@ def validate(spec, width, height):
             raise ValueError(f"{key} 的 pass 上限不能超过 warn")
     if not 0 <= tol["score_warn"] <= tol["score_pass"] <= 1 or type(tol["search"]) is not int:
         raise ValueError("检查相似度阈值或搜索半径")
+    if not isinstance(spec.get("exclude_boxes", []), list):
+        raise ValueError("exclude_boxes 应为数组")
+    for box in spec.get("exclude_boxes", []):
+        check_box(box, "exclude_boxes")
     if "content_box" in spec:
         check_box(spec["content_box"], "content_box")
     if not isinstance(spec.get("elements", []), list):
@@ -304,13 +387,14 @@ def conflicts(elements, matches):
 
 def cmd_compare(a):
     os.makedirs(a.out, exist_ok=True)
-    ref = Image.open(a.ref).convert("RGB")
-    shot = Image.open(a.shot).convert("RGB")
+    ref, coverage = flatten(Image.open(a.ref), a.background)
+    shot = Image.open(a.shot)
     if a.shot_crop:
         x, y, w, h = [int(v) for v in a.shot_crop.split(",")]
         if min(x, y) < 0 or min(w, h) <= 0 or x+w > shot.width or y+h > shot.height:
             raise ValueError("shot-crop 越界")
         shot = shot.crop((x, y, x + w, y + h))
+    shot, _ = flatten(shot, a.background)
     RW, RH = ref.size
     if a.fit == "height":
         k = RH / shot.height
@@ -322,6 +406,11 @@ def cmd_compare(a):
         shot_s = shot.resize((RW, RH), Image.LANCZOS)
     spec = json.loads(Path(a.spec).read_text(encoding="utf-8-sig")) if a.spec else {}
     tol = validate(spec, RW, RH)
+    if coverage is None:
+        coverage = np.ones((RH, RW), dtype=bool)
+    for x, y, w, h in spec.get("exclude_boxes", []):
+        coverage[y:y+h, x:x+w] = False
+    excluded = int(coverage.size - coverage.sum())
     ref_a, sh_full = np.asarray(ref), np.asarray(shot_s)
     lo, hi = map(int, a.dx_range.split(","))
     if lo > hi:
@@ -334,13 +423,19 @@ def cmd_compare(a):
         raise ValueError("仅 --adaptive 模式可指定非零 dx")
     if a.dx is not None:
         candidates = [a.dx]
+    total = coverage[y:y+h, x:x+w].sum()
+    stride = 4 if not excluded else 1
     for dx in sorted(candidates, key=abs):
         left, right = max(x, dx), min(x+w, shot_s.width+dx)
         bottom = min(y+h, shot_s.height)
-        if right <= left or bottom <= y or (right-left)*(bottom-y) < .6*w*h:
+        if right <= left or bottom <= y or not total:
             continue
-        err = float(np.abs(rg[y:bottom:4, left:right:4] -
-                           sg[y:bottom:4, left-dx:right-dx:4]).mean())
+        window = coverage[y:bottom, left:right]
+        if (window.sum() if excluded else window.size) < .6*total:
+            continue
+        delta = np.abs(rg[y:bottom:stride, left:right:stride] -
+                       sg[y:bottom:stride, left-dx:right-dx:stride])
+        err = float(delta[window].mean() if excluded else delta.mean())
         if best_err is None or err < best_err:
             best_dx, best_err = dx, err
             if err == 0:
@@ -361,6 +456,7 @@ def cmd_compare(a):
 
     Image.blend(ref, aligned, 0.5).save(os.path.join(a.out, "overlay_50.png"))
     diff = np.abs(ref_a.astype(np.int16) - al.astype(np.int16)).sum(2)
+    diff[~coverage] = 0
     heat = np.clip(diff * 2, 0, 255).astype(np.uint8)
     hm = np.zeros((RH, RW, 3), np.uint8)
     hm[..., 0] = heat
@@ -385,10 +481,13 @@ def cmd_compare(a):
     for el in els:
         x, y, w, h = el["box"]
         reason = ""
-        if np.array_equal(ref_a[y:y+h, x:x+w], al[y:y+h, x:x+w]):
+        mask = coverage[y:y+h, x:x+w]
+        if not mask.any():
+            m, reason = None, "参考框内无可比较像素"
+        elif np.array_equal(ref_a[y:y+h, x:x+w][mask], al[y:y+h, x:x+w][mask]):
             m = dict(x=x, y=y, w=w, h=h, sx=1., sy=1., scale=1., score=1., exact=True)
         else:
-            m = match_element(ref_a, shot_g, el["box"], el.get("search", tol["search"]), scales, tol["score_pass"])
+            m = match_element(ref_a, shot_g, el["box"], el.get("search", tol["search"]), scales, tol["score_pass"], coverage)
             if not m or m["score"] < tol["score_warn"]:
                 reason = "纹理不足或无可靠匹配，检查是否缺失、错图或动态内容"
             elif m["score"] < tol["score_pass"]:
@@ -404,10 +503,10 @@ def cmd_compare(a):
     pts = []
     for el, m, reason in zip(els, matches, reasons):
         x, y, w, h = el["box"]
-        if not reason and not el.get("ignore_score") and rg[y:y+h, x:x+w].std() >= 1:
+        if not reason and not el.get("ignore_score") and rg[y:y+h, x:x+w][coverage[y:y+h, x:x+w]].std() >= 1:
             pts.append(((x+w/2, y+h/2), midpoint(m)))
     g, tx, ty, note = global_fit(pts, ref.size) if a.adaptive else (1., 0., 0., "")
-    if note and not np.array_equal(ref_a, al):
+    if note and not np.array_equal(ref_a[coverage], al[coverage]):
         issues.append(note)
     def valid_sample(left, top, right, bottom):
         return (max(0, best_dx) <= left < right <= min(RW, best_dx+shot_s.width)
@@ -425,7 +524,7 @@ def cmd_compare(a):
         rec["pos_limits"] = {"pass": [round(lim_xp, 1), round(lim_yp, 1)], "warn": [round(lim_xw, 1), round(lim_yw, 1)]}
         rec.update(match=m, unverified=[reason] if reason else [])
         if reason:
-            if el.get("strict_score") and (not m or m["score"] < tol["score_warn"]):
+            if el.get("strict_score") and coverage[y:y+h, x:x+w].any() and (not m or m["score"] < tol["score_warn"]):
                 fails.append("严格相似度检查未通过，需核对原图")
         else:
             ecx, ecy = x+w/2, y+h/2
@@ -461,6 +560,9 @@ def cmd_compare(a):
         for c in el.get("colors", []):
             if "box" in c:
                 bx, by, bw, bh = c["box"]
+                if not coverage[by:by+bh, bx:bx+bw].all():
+                    rec["unverified"].append("取色框包含透明或排除区域")
+                    continue
                 left, top = project(bx, by)
                 right, bottom = project(bx+bw, by+bh)
                 if (not valid_sample(left, top, right, bottom)
@@ -471,6 +573,9 @@ def cmd_compare(a):
                 ac = fg_color(al, int(left), int(top), int(right)-int(left), int(bottom)-int(top))
             else:
                 px, py = c["at"]
+                if not coverage[max(0,py-1):py+2, max(0,px-1):px+2].all():
+                    rec["unverified"].append("取色点邻域包含透明或排除区域")
+                    continue
                 ax, ay = project(px, py)
                 if not (0 <= ax < RW and 0 <= ay < RH and
                         valid_sample(max(0,int(ax)-1), max(0,int(ay)-1),
@@ -525,7 +630,8 @@ def cmd_compare(a):
                "WARN" if counts["WARN"] or counts["UNVERIFIED"] else "PASS")
     mode = "adaptive" if a.adaptive else "absolute"
     fit = dict(scale=round(g, 4), tx=round(tx, 1), ty=round(ty, 1))
-    report = dict(ref=a.ref, shot=a.shot, mode=mode, fit=a.fit, shot_crop=a.shot_crop,
+    report = dict(revision=a.revision, ref=a.ref, shot=a.shot, mode=mode, fit=a.fit, shot_crop=a.shot_crop,
+                  background=a.background, excluded_pixels=excluded, exclude_boxes=spec.get("exclude_boxes", []),
                   global_fit=fit, dx_align=best_dx, align_err=best_err, issues=issues,
                   tolerance=tol, required_pending=pending, overall=overall, counts=counts, elements=results)
     (out/"report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False),
@@ -533,6 +639,8 @@ def cmd_compare(a):
     lines = ["# 参考图定量初检", "",
              f"- **{overall}** 全屏待核实 {len(issues)} 项，必验待核实 {pending} 项，元素统计 " + " / ".join(f"{k}={v}" for k,v in counts.items()),
              f"- 模式 {mode}，预处理 {a.fit}，参考 {ref.size}，截图裁切后 {shot.size}，对齐 dx={best_dx}",
+             f"- 基准版本 {a.revision or '未关联制作包'}，参考 {a.ref}",
+             f"- 合成背景 {a.background or '无'}，排除 {excluded} 个参考像素（全透明区域及规格排除框）",
              f"- 全局拟合 {fit}。原偏移为画幅换算后、补偿前的像素值。叠图只应用水平对齐。",
              "- 本报告仅含自动检测。请核对原始画面、状态、遗漏项及下列待核实项。",
              *["- 待核实："+issue for issue in issues], "",
@@ -567,11 +675,27 @@ def main():
     c.add_argument("--spec"); c.add_argument("--out", required=True); c.add_argument("--shot-crop")
     c.add_argument("--fit", default="height", choices=["height", "width", "stretch"])
     c.add_argument("--dx-range", default="-80,80"); c.add_argument("--dx", type=int)
+    for command in (g, c):
+        command.add_argument("--project-state", help="按交接记录核对视觉基准和版本")
+        command.add_argument("--background", help="透明图合成背景，例如 '#ffffff'")
     mode = c.add_mutually_exclusive_group()
     mode.add_argument("--no-global", action="store_true", help="默认模式，禁止自动平移与拟合")
     mode.add_argument("--adaptive", action="store_true", help="允许自动水平对齐、整体等比缩放与平移拟合")
     a = p.parse_args()
     try:
+        reference = a.img if a.cmd == "grid" else a.ref
+        a.revision = None
+        # A standard unpacked package must not silently become a loose reference.
+        parent = Path(reference).resolve().parent
+        if not a.project_state and parent.name == "layout":
+            adjacent = parent.parent / "project-state.json"
+            if adjacent.is_file():
+                a.project_state = adjacent
+        if a.project_state:
+            try:
+                a.revision = confirmed_revision(a.project_state, reference, a.background)
+            except (TypeError, KeyError, AttributeError) as exc:
+                raise ValueError("交接记录格式错误") from exc
         if a.cmd == "grid":
             if a.step <= 0 or not math.isfinite(a.zoom) or a.zoom <= 0:
                 p.error("step 和 zoom 必须大于零")

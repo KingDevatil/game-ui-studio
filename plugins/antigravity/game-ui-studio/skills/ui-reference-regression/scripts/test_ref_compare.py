@@ -1,5 +1,6 @@
 """在技能根目录运行 python -B scripts/test_ref_compare.py。"""
 import contextlib
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -25,11 +26,11 @@ class Regression(unittest.TestCase):
         self.ref[50:90, 80:120] = self.icon
         self.box = [80, 50, 40, 40]
 
-    def compare(self, shot, *flags, boxes=None, extra=None, tolerance=None):
+    def compare(self, shot, *flags, boxes=None, extra=None, tolerance=None, exclude=None):
         if boxes is None:
             boxes = [self.box]
         els = [dict(name=f"控件{i}", box=box, **(extra or {})) for i, box in enumerate(boxes)]
-        spec = dict(elements=els, tolerance=tolerance or {})
+        spec = dict(elements=els, tolerance=tolerance or {}, exclude_boxes=exclude or [])
         Image.fromarray(self.ref).save(self.p/"r.png")
         Image.fromarray(shot).save(self.p/"s.png")
         (self.p/"spec.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8-sig")
@@ -40,6 +41,85 @@ class Regression(unittest.TestCase):
         data = json.loads((self.p/"report.json").read_text(encoding="utf-8"))
         self.assertEqual(code, {"PASS":0, "WARN":0, "FAIL":2, "UNVERIFIED":3, "NO-SPEC":3}[data["overall"]])
         return data
+
+    def test_baseline_gate(self):
+        ref = self.p/"preview.png"
+        manifest = self.p/"manifest.json"
+        state = self.p/"project-state.json"
+        Image.fromarray(self.ref).save(ref)
+        manifest.write_bytes(b'{"layers":[{"type":"rect"}]}')
+        screen = dict(revision="v2", preview=ref.name, manifest=manifest.name,
+                      sha256={f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in [ref,manifest]},
+                      baseline={"status":"pending"})
+        def check(path=ref, bg=None):
+            state.write_text(json.dumps({"schema":1, "screens":[screen]}), encoding="utf-8")
+            return rc.confirmed_revision(state, path, bg)
+        with self.assertRaisesRegex(ValueError, "未确认"):
+            check()
+        screen["baseline"] = dict(status="confirmed", evidence="确认 v2")
+        self.assertEqual(check(), "v2")
+        with self.assertRaisesRegex(ValueError, "背景"):
+            check(bg="#ffffff")
+        with self.assertRaisesRegex(ValueError, "唯一"):
+            check(self.p/"original.png")
+        manifest.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "改变"):
+            check()
+
+    def test_package_grid_cannot_skip_confirmation(self):
+        folder = self.p/"layout"
+        folder.mkdir()
+        ref = folder/"preview.png"
+        Image.fromarray(self.ref).save(ref)
+        state = {"schema":1, "screens":[{"preview":"layout/preview.png","baseline":{"status":"pending"}}]}
+        (self.p/"project-state.json").write_text(json.dumps(state), encoding="utf-8")
+        args = ["ref_compare.py", "grid", "--img", str(ref), "--out", str(self.p/"grid.png")]
+        with patch.object(sys, "argv", args), contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(SystemExit):
+                rc.main()
+        self.assertIn("未确认", errors.getvalue())
+        self.assertFalse((self.p/"grid.png").exists())
+
+    def test_alpha_background(self):
+        self.ref = np.full((160, 240, 4), [255, 0, 0, 128], dtype=np.uint8)
+        shot = np.full((160, 240, 3), [255, 127, 127], dtype=np.uint8)
+        with self.assertRaisesRegex(ValueError, "background"):
+            rc.flatten(Image.fromarray(self.ref), None)
+        report = self.compare(shot, "--background", "#ffffff",
+                              extra={"colors": [{"at": [90, 60], "strict": True}]})
+        self.assertEqual(report["overall"], "PASS")
+        self.assertEqual(report["background"], "#ffffff")
+        self.assertEqual(self.compare(shot, "--background", "#000000",
+                         extra={"colors": [{"at": [90, 60], "strict": True}]})["overall"], "FAIL")
+
+    def test_transparent_holes(self):
+        shot = self.ref.copy()
+        self.ref = np.dstack([self.ref]*3 + [np.full_like(self.ref, 255)])
+        self.ref[50:60, 80:120, 3] = 0
+        report = self.compare(shot, "--background", "#ffffff")
+        self.assertEqual((report["overall"], report["excluded_pixels"]), ("PASS", 400))
+        report = self.compare(shot, "--background", "#ffffff", extra={"colors": [{"at":[90,55]}]})
+        self.assertEqual(report["overall"], "UNVERIFIED")
+        report = self.compare(np.roll(shot, 14, axis=1), "--background", "#ffffff")
+        self.assertEqual(report["elements"][0]["raw_dx"], 14)
+
+    def test_excluded_dynamic_text(self):
+        shot = self.ref.copy()
+        shot[50:60, 80:120] = 255
+        report = self.compare(shot, exclude=[[80, 50, 40, 10]])
+        self.assertEqual(report["overall"], "PASS")
+        self.assertEqual(report["align_err"], 0)
+        with Image.open(self.p/"diff_heat.png") as heat:
+            self.assertEqual(heat.getchannel("R").getextrema(), (0, 0))
+        report = self.compare(shot, exclude=[self.box], extra={"strict_score": True})
+        self.assertEqual(report["overall"], "UNVERIFIED")
+        with self.assertRaises(ValueError):
+            rc.validate({"exclude_boxes": [[10, 0, 500, 2]]}, 240, 160)
+
+    def test_empty_coverage(self):
+        self.ref = np.zeros((160, 240, 4), dtype=np.uint8)
+        report = self.compare(self.ref, "--background", "#ffffff")
+        self.assertEqual(report["overall"], "UNVERIFIED")
 
     def test_antialias_and_shift(self):
         shot = np.asarray(Image.fromarray(self.ref).filter(ImageFilter.GaussianBlur(.52)))

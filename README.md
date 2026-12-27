@@ -72,6 +72,21 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
 
 安装后新开宿主会话，选择对应的工作流入口，附上设计案、参考图或已有工程。两端插件都内置下方三项 Skill。若宿主同时显示插件内和独立安装的同名技能，跨阶段任务可直接从上表的工作流入口开始。
 
+### 已经在 Layer Studio 调整过布局
+
+1. 在回贴预览顶部点 **导出原型制作包**。每个页面和状态分别导出，ZIP 包含点击时的配置、干净预览、原始素材、字体和交接记录。无需先保存。仅保存配置不会刷新旧合成图。
+2. 把 ZIP 交给 `interactive-prototype-studio`。Agent 校验版本、展示预览，集中确认最终视觉基准、页面关系、控件行为和允许模拟的范围。可回复“全部按推荐方案执行”，也可单独修改。
+3. 原型继承已调整的布局。验收按页面和状态使用用户确认的新版预览，沿用已确认的背景。原版设计图只辅助理解。换版后仅重新确认受影响部分。
+
+旧项目可用当前配置重新打包，无需再拆图。将下列输入路径替换为实际路径，输出到新目录。浏览器导出与本地重建的字体和采样可能不同，确认时以展示的实际图片为准。
+
+```sh
+python skills/layer-studio/scripts/pack_layers.py manifest-edited.json --base-dir original-export --out new-export --prototype
+python skills/interactive-prototype-studio/scripts/check_handoff.py unpacked-directory
+```
+
+第一条命令生成 `new-export/prototype.zip`。解包后用第二条命令校验。详见[交接流程](skills/interactive-prototype-studio/references/handoff.md)与[透明图验收](skills/ui-reference-regression/references/measurement.md)。
+
 ### 示例：从商城定稿到验收
 
 > 以附件中的商城首页为布局基准，保留画幅和商品卡位置。拆出商品图、价格标签和购买按钮，制作可点击原型。点击商品打开详情，购买成功后同步刷新余额和库存，余额不足时给出提示。最后对照首页和余额不足弹窗的两张参考图验收，交付可运行文件、素材和差异报告。
@@ -96,7 +111,7 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
 
 ### 2. [interactive-prototype-studio](skills/interactive-prototype-studio/SKILL.md) · 交互原型
 
-根据设计案、参考图或已有工程制作和修改可运行原型。默认按参考图混合制作，规则面板和简单几何图形可用代码或 SVG 绘制，图片、按钮底图和特殊图标等默认使用生成素材。文字、点击区域与交互状态独立管理。
+根据设计案、参考图或已有工程制作和修改可运行原型。有回贴数据时优先继承当前配置和素材。其他场景默认按参考图混合制作，规则面板和简单几何图形可用代码或 SVG 绘制，图片、按钮底图和特殊图标等默认使用生成素材。文字、点击区域与交互状态独立管理。
 
 - **提供**　页面布局、可用素材、操作流程和状态变化规则。有现成原型时附上运行入口。
 - **交付**　可运行的单文件或完整资源包、操作说明和实测范围。需要快速切换测试状态时，可加入 GM 测试面板。
@@ -104,7 +119,7 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
 
 ### 3. [ui-reference-regression](skills/ui-reference-regression/SKILL.md) · 参考图视觉验收
 
-把参考图与同一页面、同一状态的真实运行截图进行对照。检查元素错位、控件遗漏、比例变形、文字裁切和状态颜色，也可追踪共享组件改动对其他页面的影响。
+把已确认的回贴预览或指定参考图与同一页面、同一状态的真实运行截图进行对照。检查元素错位、控件遗漏、比例变形、文字裁切和状态颜色，也可追踪共享组件改动对其他页面的影响。
 
 - **提供**　布局参考图、可运行版本、目标画幅和进入待验状态的操作步骤。
 - **交付**　运行截图、叠图或局部对照图、问题位置与复核结论，列出警告和未验证项。只要求审查时保留原代码。
@@ -113,6 +128,8 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
 <a id="maintenance"></a>
 
 ## 同步维护工具
+
+发布前运行 `python -B tools/check_plugins.py`，只读检查三个技能、工作流模板、清单和插件内链接。浏览器交接测试使用 `python -B tools/test_handoff.py`，需要 Pillow、NumPy 和 Node Playwright，可通过 BROWSER_PATH 指向本机 Chromium 系浏览器。
 
 用 [game-ui-studio-sync](tools/game-ui-studio-sync) 在一个窗口管理 Codex 和 Antigravity 的工作台插件与独立 Skill。可以先查看差异，再安装、更新或回退。
 

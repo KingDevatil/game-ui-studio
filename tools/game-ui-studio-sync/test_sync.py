@@ -29,6 +29,7 @@ class Local(unittest.TestCase):
             (here / 'SKILL.md').write_text(f'---\nname: {name}\ndescription: 说明\n---\n',encoding='utf8')
         for rel in ('layer-studio/references/slot-placement.md','layer-studio/references/game-ui.md',
                     'interactive-prototype-studio/references/verification.md',
+                    'interactive-prototype-studio/references/handoff.md',
                     'interactive-prototype-studio/references/work-record.md'):
             item = self.source / rel
             item.parent.mkdir(parents=True, exist_ok=True)
@@ -199,19 +200,20 @@ class Local(unittest.TestCase):
     def test_change_only_one_and_prune(self):
         self.apply()
         old = studio.snapshot(self.agy)
+        major, minor, patch = studio.version(studio.read_json(old[studio.MANIFEST])['version'])
         path = self.source / 'layer-studio'
         (path/'new.md').write_bytes(b'file')
         (path/'test.zip').write_bytes(b'skip')
         self.apply(hosts=('codex',))
         self.assertEqual(studio.snapshot(self.agy),old)
         self.assertFalse((self.codex/'skills/layer-studio/test.zip').exists())
-        self.assertEqual(studio.read_json((self.codex/studio.COMPAT).read_bytes())['version'],'1.1.3')
+        self.assertEqual(studio.read_json((self.codex/studio.COMPAT).read_bytes())['version'],f'{major}.{minor}.{patch+1}')
         (path/'new.md').unlink()
         self.apply()
         self.assertFalse((self.codex/'skills/layer-studio/new.md').exists())
 
         for file in (self.codex/studio.COMPAT, self.codex/studio.MANIFEST, self.agy/studio.MANIFEST):
-            self.assertEqual(studio.read_json(file.read_bytes())['version'], '1.1.4')
+            self.assertEqual(studio.read_json(file.read_bytes())['version'], f'{major}.{minor}.{patch+2}')
         last = sync.latest(self.work)
         self.apply()
         self.assertEqual(sync.latest(self.work), last)

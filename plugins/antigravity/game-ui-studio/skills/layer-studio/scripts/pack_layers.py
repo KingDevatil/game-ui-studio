@@ -2,12 +2,14 @@
 import argparse
 import base64
 import copy
+import hashlib
 import io
 import json
 import math
 import os
 import shutil
 import xml.etree.ElementTree as ET
+import uuid
 import zipfile
 from pathlib import Path
 
@@ -39,7 +41,33 @@ def composite_scaled_image(raster, image, x, y, scale):
     raster.alpha_composite(clipped, (x + left, y + top))
 
 
-def build(manifest_path, out, base_dir=None):
+def handoff_state(spec):
+    screen = dict(page=spec.get("title", ""), state="", revision=None,
+                  canvas=[spec["width"], spec["height"]], manifest="layout/manifest.json",
+                  preview="layout/preview.png", sha256={},
+                  baseline=dict(status="pending", background=None, evidence=None),
+                  verification=dict(visual="UNVERIFIED", behavior="UNVERIFIED", reports=[]))
+    return dict(schema=1, screens=[screen], confirmed=[], pending=[], delegated=[], simulated=[])
+
+
+def write_package(out, spec):
+    # Only called for a fresh build. Never copy an earlier preview from the input directory.
+    state = handoff_state(spec)
+    screen = state["screens"][0]
+    screen["revision"] = str(uuid.uuid4())
+    sources = {screen["manifest"]: out / "manifest.json", screen["preview"]: out / "composite.png"}
+    sources.update({"layout/assets/" + f.name: f for f in sorted((out / "assets").iterdir())})
+    package = out / "prototype.zip"
+    with zipfile.ZipFile(package, "x") as archive:
+        for name, src in sources.items():
+            data = src.read_bytes()
+            screen["sha256"][name] = hashlib.sha256(data).hexdigest()
+            archive.writestr(name, data)
+        archive.writestr("project-state.json", json.dumps(state, indent=2, ensure_ascii=False))
+    return str(package)
+
+
+def build(manifest_path, out, base_dir=None, prototype=False):
     manifest_path = Path(manifest_path).resolve()
     asset_root = Path(base_dir).resolve() if base_dir else manifest_path.parent
     spec = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
@@ -193,7 +221,16 @@ def build(manifest_path, out, base_dir=None):
     # Escape '<' in JSON so user text cannot close the script element.
     payload = json.dumps(export_spec, ensure_ascii=False).replace("<", "\\u003c")
     # SVG is constructed by ElementTree, so all user text and attribute values are escaped.
-    template = template.replace("__DESIGN_SVG__", svg_text).replace("__MANIFEST_JSON__", payload)
+    exporter = Path(__file__).with_name("prototype_export.js").read_text(encoding="utf-8")
+    state = json.dumps(handoff_state(export_spec)).replace("<", "\\u003c")
+    exporter = exporter.replace("__HANDOFF_STATE__", state)
+    font_assets = {name: base64.b64encode((out / name).read_bytes()).decode("ascii")
+                   for name in fonts.values()}
+    exporter = exporter.replace("__FONT_ASSETS__", json.dumps(font_assets).replace("<", "\\u003c"))
+    # Insert data only after splitting the template, never rewrite tokens in user text.
+    head, tail = template.split("__DESIGN_SVG__")
+    middle, end = tail.split("__MANIFEST_JSON__")
+    template = head + svg_text + middle + payload + end.replace("__PROTOTYPE_EXPORT__", exporter)
     (out / "preview.html").write_text(template, encoding="utf-8")
     shutil.copyfile(Path(__file__).with_name("preview_server.py"), out / "preview_server.py")
     (out / "open-preview.cmd").write_text(
@@ -210,7 +247,10 @@ def build(manifest_path, out, base_dir=None):
         )
     if os.name == "posix":
         launcher.chmod(0o755)
-    return {"output": str(out), "layers": len(prepared), "canvas": [w, h]}
+    result = {"output": str(out), "layers": len(prepared), "canvas": [w, h]}
+    if prototype:
+        result["prototype"] = write_package(out, export_spec)
+    return result
 
 
 if __name__ == "__main__":
@@ -218,5 +258,6 @@ if __name__ == "__main__":
     parser.add_argument("manifest")
     parser.add_argument("--out", required=True)
     parser.add_argument("--base-dir", default=None, help="Optional directory used to resolve relative src and font_path")
+    parser.add_argument("--prototype", action="store_true", help="Include prototype.zip for this fresh build")
     args = parser.parse_args()
-    print(json.dumps(build(args.manifest, args.out, args.base_dir), ensure_ascii=False))
+    print(json.dumps(build(args.manifest, args.out, args.base_dir, args.prototype), ensure_ascii=False))
