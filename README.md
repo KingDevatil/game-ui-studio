@@ -72,9 +72,20 @@ git clone https://github.com/KingDevatil/game-ui-studio.git
 
 安装后新开宿主会话，选择对应的工作流入口，附上设计案、参考图或已有工程。两端插件都内置下方三项 Skill。若宿主同时显示插件内和独立安装的同名技能，跨阶段任务可直接从上表的工作流入口开始。
 
+### 多页面共用一套素材
+
+把各页当前 manifest 路径写进 [project.json](skills/layer-studio/references/shared-project.md)，无需逐页生成自包含工程。相同内容的 PNG 和字体只存一份，布局、缩放、显隐和状态逐页独立。
+
+```sh
+python skills/layer-studio/scripts/pack_layers.py project.json --out workspace
+python workspace/preview_server.py
+```
+
+也可运行 workspace 里的 open-preview.command 或 open-preview.cmd。点击左侧缩略图或顶部下拉框切页。左栏顶部图标可折叠导航，收起后仍可点击页码。点「共享素材」查看引用和节省空间。替换素材会提示受影响页面。需要独立分层文件时再单独打包该页。多页预览使用本地服务，原来的单页 HTML 仍可直接打开。
+
 ### 已经在 Layer Studio 调整过布局
 
-1. 在回贴预览顶部点 **导出原型制作包**。每个页面和状态分别导出，ZIP 包含点击时的配置、干净预览、原始素材、字体和交接记录。无需先保存。仅保存配置不会刷新旧合成图。
+1. 在回贴预览顶部点 **导出原型制作包**。多页可选择当前页、勾选页或全部页面。ZIP 包含点击时的配置、干净预览、原始素材、字体和交接记录。无需先保存。仅保存配置不会刷新旧合成图。
 2. 把 ZIP 交给 `interactive-prototype-studio`。Agent 校验版本、展示预览，集中确认最终视觉基准、页面关系、控件行为和允许模拟的范围。可回复“全部按推荐方案执行”，也可单独修改。
 3. 原型继承已调整的布局。验收按页面和状态使用用户确认的新版预览，沿用已确认的背景。原版设计图只辅助理解。换版后仅重新确认受影响部分。
 
@@ -129,7 +140,7 @@ python skills/interactive-prototype-studio/scripts/check_handoff.py unpacked-dir
 
 ## 同步维护工具
 
-发布前运行 `python -B tools/check_plugins.py`，只读检查三个技能、工作流模板、清单和插件内链接。浏览器交接测试使用 `python -B tools/test_handoff.py`，需要 Pillow、NumPy 和 Node Playwright，可通过 BROWSER_PATH 指向本机 Chromium 系浏览器。
+发布前运行 `python -B tools/check_plugins.py`，只读检查三个技能、工作流模板、清单和插件内链接。浏览器交接测试使用 `python -B tools/test_handoff.py` 和 `python -B tools/test_shared_project.py`（设置 RUN_BROWSER_TESTS=1 运行多页浏览器测试），需要 Pillow、NumPy 和 Node Playwright，可通过 BROWSER_PATH 指向本机 Chromium 系浏览器。
 
 用 [game-ui-studio-sync](tools/game-ui-studio-sync) 在一个窗口管理 Codex 和 Antigravity 的工作台插件与独立 Skill。可以先查看差异，再安装、更新或回退。
 

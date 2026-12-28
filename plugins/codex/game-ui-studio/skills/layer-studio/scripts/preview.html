@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Layer Studio</title>
+<title>Layer Studio</title><link rel="icon" href="data:,">
 <style>
 .layout-toast{position:fixed;z-index:3;top:calc(12px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:10px 14px;border:1px solid #b0b9a7;border-radius:8px;background:#f8f8f4;color:#20231f;box-shadow:0 4px 20px #24272033;pointer-events:none}.layout-toast:empty{clip-path:inset(50%)}
 *{box-sizing:border-box}body{margin:0;background:#e8e7e3;color:#20231f;font:14px system-ui,sans-serif}main{display:grid;grid-template-columns:minmax(0,1fr) 320px}.workspace{position:relative;overflow:hidden;background-color:#dfdfda;background-image:radial-gradient(#bec0b8 .7px,transparent .7px);background-size:16px 16px;touch-action:none}.workspace.pan-ready{cursor:grab}.workspace.panning{cursor:grabbing}.canvas{position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:0 12px 40px #24272022}.canvas.bg-checker{background:repeating-conic-gradient(#eee 0% 25%,#fff 0% 50%) 0/20px 20px}.canvas.bg-dark{background:#121417}.canvas.bg-light{background:#ffffff}.canvas svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;cursor:grab}.canvas svg:active{cursor:grabbing}.workspace.pan-ready .canvas svg{cursor:grab}.workspace.panning .canvas svg{cursor:grabbing}.zoombar{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:6px;padding:6px 8px;background:#f8f8f4eb;border:1px solid #d2d3cb;border-radius:8px;box-shadow:0 4px 16px #24272018;z-index:2;font-size:12px}.zoombar span{min-width:44px;text-align:center;font-variant-numeric:tabular-nums;color:#20231f;font-weight:600}.zoombar button{padding:4px 8px;font-size:12px;border-radius:4px}.panel{background:#f8f8f4;padding:24px;border-left:1px solid #d2d3cb}h2{font-size:12px;letter-spacing:2px;margin:0 0 14px;color:#696e60}.bgbar{display:flex;gap:6px;margin-bottom:14px}.bgbar button{flex:1;padding:6px 8px;font-size:12px;background:#f0f2ec}.bgbar button.active{background:#467154;color:#fff;border-color:#467154}#layers{margin-top:12px;max-height:58vh;overflow:auto;padding-right:6px}.layer{border-bottom:1px solid #d8dbd0;padding:14px 10px}.layer.selected{box-shadow:inset 3px 0 #467154;background:#edf5ea}.name{display:flex;gap:8px;align-items:center;font-weight:600}.type{font-size:10px;color:#777;margin-left:auto}label{font-size:12px}input[type=number]{width:78px}input[type=text]{width:100%;margin-top:10px}input:not([type=checkbox]):not([type=range]){padding:6px;border:1px solid #cdd1c4;border-radius:4px;background:#fff}.coords{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(96px,100%),1fr));gap:10px;margin:12px 0}.coords label{display:flex;align-items:center;gap:5px}.coords input{min-width:0;width:100%}.opacity{display:flex;align-items:center;gap:10px}.opacity input{flex:1;min-width:0}button{padding:10px 12px;border:1px solid #bfc6b2;background:#e5edda;border-radius:5px;cursor:pointer}button:hover:not(:disabled){background:#d5e2c3}button:disabled{opacity:.45;cursor:not-allowed}.pick{margin:6px 0;padding:4px 8px;font-size:12px}.note{font-size:12px;color:#6b705f;line-height:1.7;margin-top:20px}@media(max-width:760px){main{grid-template-columns:1fr}.panel{border-left:0}.workspace{min-height:52vh;height:60vh;max-height:70vh}}
@@ -46,10 +46,12 @@ h1{font-size:20px;font-weight:600;margin:0}
 <div class="layout-toast" id="layoutStatus" role="status"></div>
 <script>
 const linkedProject=/*PROJECT_CONFIG*/null;
+/*SHARED_PROJECT*/
 const original=__MANIFEST_JSON__;
 let spec=structuredClone(linkedProject?.layout??original);
 const workspace=document.getElementById('workspace');
 const canvasEl=document.getElementById('canvas');
+if(linkedProject?.index)initBook();
 const svg=document.querySelector('#canvas svg');
 const zoomLabel=document.getElementById('zoomLabel');
 const MIN_SCALE=0.1, MAX_SCALE=8;
@@ -201,8 +203,7 @@ function undo(){
  render();
 }
 
-function update(l){
- const g=groups.get(l.id);
+function update(l,g=groups.get(l.id)){
  const s=layerScale(l);
  g.setAttribute('transform',s===1?`translate(${l.x||0} ${l.y||0})`:`translate(${l.x||0} ${l.y||0}) scale(${s})`);
  g.setAttribute('opacity',l.opacity??1);
@@ -437,7 +438,7 @@ for(const btn of document.querySelectorAll('.bgbar button')){
 
 function render(){
  rows.clear();
- spec.layers.forEach(update);
+ spec.layers.forEach(l=>update(l));
  const host=document.getElementById('layers');
  host.replaceChildren();
  [...spec.layers].reverse().filter(l=>l.name.toLowerCase().includes(document.getElementById('filter').value.toLowerCase())).forEach(l=>{
@@ -494,15 +495,15 @@ function cleanSvgString(){
 function saveBlob(name,blob){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function save(name,type,body){saveBlob(name,new Blob([body],{type}))}
 document.getElementById('filter').oninput=render;
-async function renderPng(source){
+async function renderPng(source,width=viewW,height=viewH){
  const url=URL.createObjectURL(new Blob([source],{type:'image/svg+xml;charset=utf-8'}));
  try{
   const img=new Image();
   img.src=url;
   await img.decode();
   const c=document.createElement('canvas');
-  c.width=viewW;
-  c.height=viewH;
+  c.width=width;
+  c.height=height;
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('无法生成画布 PNG');
@@ -513,20 +514,27 @@ async function renderPng(source){
 }
 document.getElementById('pngExport').onclick=async()=>{
  try{
-  saveBlob('design-edited.png',await renderPng(cleanSvgString()));
+  saveBlob('design-edited.png',await renderPng(await exportSvg()));
   statusLine.textContent='已下载当前图片 design-edited.png';
  }catch{
   statusLine.textContent='导出 PNG 失败';
  }
 };
 __PROTOTYPE_EXPORT__
-document.getElementById('svgExport').onclick=()=>save('design-edited.svg','image/svg+xml',cleanSvgString());
+function exportSvg(){
+ return linkedProject?.index?embedPage(structuredClone(spec),new Map()):cleanSvgString();
+}
+document.getElementById('svgExport').onclick=async()=>{
+ try{save('design-edited.svg','image/svg+xml',await exportSvg())}
+ catch(error){showLayoutStatus('导出失败：'+error.message)}
+};
 function layoutJson(layout){
  return JSON.stringify({...layout,layers:layout.layers.map(l=>({...l,scale:layerScale(l)}))},null,2);
 }
 document.getElementById('jsonExport').onclick=()=>{
- save('manifest-edited.json','application/json',layoutJson(spec));
- showLayoutStatus('已发起下载 manifest-edited.json');
+ const filename=linkedProject?.index?linkedProject.key+'-edited.json':'manifest-edited.json';
+ save(filename,'application/json',layoutJson(spec));
+ showLayoutStatus('已发起下载 '+filename);
 };
 
 const saveCurrentBtn=document.getElementById('jsonSaveCurrent');
@@ -567,6 +575,7 @@ async function writeCurrentFile(layout,restoring=false){
    method:'PUT',headers:{'Content-Type':'application/json'},body:content
   });
   if(!response.ok)throw new Error('无法更新当前目录中的 manifest.json，可另存布局参数');
+  if(linkedProject.index)markSaved(content);
   showLayoutStatus(restoring?'已还原默认配置并写入 manifest.json':'保存成功，已更新 manifest.json');
  }catch(error){
   const message=error instanceof TypeError?'本地预览服务已断开，可重新打开预览或另存布局参数':error.message;
@@ -586,6 +595,10 @@ jsonFile.onchange=async e=>{
   const raw=await file.text();
   const data=JSON.parse(raw.replace(/^\uFEFF/,''));
   if(!data||!Array.isArray(data.layers))throw new Error('invalid');
+  if(linkedProject?.index && (data.width!==viewW||data.height!==viewH||
+       (data.page_id && data.page_id!==pageKey))){
+   showLayoutStatus('此配置的页面或画幅不匹配，请先切换页面');return;
+  }
   const byId=new Map(data.layers.filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x]));
   let matched=0;
   for(const l of spec.layers){if(byId.has(l.id))matched++;}

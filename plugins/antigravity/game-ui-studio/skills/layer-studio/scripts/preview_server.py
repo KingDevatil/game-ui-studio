@@ -11,6 +11,9 @@ from pathlib import Path
 
 
 def serve(directory, open_browser=True):
+    if (directory / "project.json").is_file():
+        from project_server import serve_project
+        return serve_project(directory, open_browser)
     manifest_path = directory / "manifest.json"
     preview = (directory / "preview.html").read_text(encoding="utf-8")
     defaults = json.loads((directory / "manifest-default.json").read_text(encoding="utf-8"))

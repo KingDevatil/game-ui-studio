@@ -40,6 +40,12 @@ function prototypeZip(files) {
  return new Blob([...data,...directory,end],{type:'application/zip'});
 }
 
+async function fileHash(bytes){
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+function newState(){return __HANDOFF_STATE__}
+
 async function prototypePackage(layout,svgSource){
  if(!globalThis.crypto?.subtle) throw new Error('请从本机预览入口或独立 HTML 导出');
  const encode=s=>new TextEncoder().encode(s);
@@ -61,11 +67,10 @@ async function prototypePackage(layout,svgSource){
  files.set('layout/preview.png',new Uint8Array(await preview.arrayBuffer()));
  const hashes={};
  for(const [name,bytes] of files){
-  const digest=await crypto.subtle.digest('SHA-256',bytes);
-  hashes[name]=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+  hashes[name]=await fileHash(bytes);
  }
  const revision=crypto.randomUUID();
- const state=__HANDOFF_STATE__;
+ const state=newState();
  Object.assign(state.screens[0],{revision,sha256:hashes,page:layout.title||''});
  files.set('project-state.json',encode(JSON.stringify(state,null,2)));
  return {blob:prototypeZip(files),revision};

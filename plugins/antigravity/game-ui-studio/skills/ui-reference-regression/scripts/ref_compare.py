@@ -48,7 +48,8 @@ def confirmed_revision(state_path, reference, background):
     layout = json.loads(manifest.read_text(encoding="utf-8-sig"))
     for layer in layout["layers"]:
         field = {"image": "src", "text": "font_path"}.get(layer["type"])
-        if field and (manifest.parent / layer[field]).relative_to(root).as_posix() not in hashes:
+        if field and (Path(layer[field]).is_absolute() or
+                      (manifest.parent / layer[field]).resolve().relative_to(root).as_posix() not in hashes):
             raise ValueError("交接记录缺少素材摘要")
     if not screen["revision"]:
         raise ValueError("交接记录缺少版本")
@@ -687,8 +688,9 @@ def main():
         a.revision = None
         # A standard unpacked package must not silently become a loose reference.
         parent = Path(reference).resolve().parent
-        if not a.project_state and parent.name == "layout":
-            adjacent = parent.parent / "project-state.json"
+        if not a.project_state and (parent.name == "layout" or parent.parent.name == "pages"):
+            root = parent.parent.parent if parent.parent.name == "pages" else parent.parent
+            adjacent = root / "project-state.json"
             if adjacent.is_file():
                 a.project_state = adjacent
         if a.project_state:

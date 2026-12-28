@@ -65,7 +65,8 @@ class Handoff(unittest.TestCase):
         layer = json.loads((root/screen["manifest"]).read_text(encoding="utf-8"))["layers"][0]
         x, y, scale = layer["x"], layer["y"], layer["scale"]
         html = root / "index.html"
-        html.write_text(f"""<title>ready</title>
+        # Clip transformed transparent margins to the logical canvas, without browser scrollbars.
+        html.write_text(f"""<title>ready</title><style>html,body{{margin:0;overflow:hidden}}</style>
             <img src="layout/{layer['src']}" style="position:absolute;left:{x}px;top:{y}px;
             transform-origin:0 0;transform:scale({scale});opacity:{layer['opacity']}">
             <button onclick="document.title='clicked'" style="position:absolute;opacity:0;

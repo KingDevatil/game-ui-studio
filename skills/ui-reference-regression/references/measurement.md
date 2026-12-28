@@ -18,7 +18,7 @@ python /path/to/ref_compare.py grid --img layout/preview.png --project-state pro
 python /path/to/ref_compare.py compare --ref layout/preview.png --project-state project-state.json --background "#ffffff" --shot shot.png --spec spec.json --out run01
 ```
 
-- 记录中的 screens 每项需要独立的 preview、manifest 相对路径、revision 和 sha256 摘要。确认后由 Agent 写入 baseline.status 为 confirmed、evidence 为实际回复依据、background 为合成色或 null。工具核对记录和输入内容，不能替用户授权。标准解包目录 layout/ 邻近的 project-state.json 会自动识别。多页汇总后显式传入汇总记录。普通散图无需传交接记录。
+- 记录中的 screens 每项需要独立的 preview、manifest 相对路径、revision 和 sha256 摘要。确认后由 Agent 写入 baseline.status 为 confirmed、evidence 为实际回复依据、background 为合成色或 null。工具核对记录和输入内容，不能替用户授权。标准解包目录 layout/ 邻近的 project-state.json 会自动识别。多页工程自动识别 pages/页面ID/ 上方包根的记录，仍建议显式传入。每页清单相对路径 ../../assets/ 指向包内共享目录。共享图片或字体变化会阻止对应页面沿用旧基准，需按新版预览重新确认。普通散图无需传交接记录。
 - 不透明图且无需合成时省略背景参数。任一输入含透明像素时须指定与实测一致的 #RRGGBB。工具先合成半透明像素，参考图全透明处没有颜色依据，排除像素比较。若实测为复杂背景，先取得同背景的完整预览并确认，不能用随意指定的纯色替代。
 - 优先固定业务数据重现基准。仅对确实无法固定的区域在规格顶层写 `"exclude_boxes": [[x,y,w,h]]` 并记录理由。排除范围适用于对齐、差异热图、模板匹配及取色。整框无有效像素或取色跨越排除区时标记未核实。叠图、并排图保留完整画面，另查动态内容、遮挡、额外控件和状态联动。不可用排除框掩盖布局偏差。
 

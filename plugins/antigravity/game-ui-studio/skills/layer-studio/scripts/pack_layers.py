@@ -67,21 +67,15 @@ def write_package(out, spec):
     return str(package)
 
 
-def build(manifest_path, out, base_dir=None, prototype=False):
-    manifest_path = Path(manifest_path).resolve()
-    asset_root = Path(base_dir).resolve() if base_dir else manifest_path.parent
-    spec = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+def prepare(spec, asset_root, validate_only=False):
     w, h = spec["width"], spec["height"]
     if not isinstance(w, int) or not isinstance(h, int) or not (0 < w <= 16384 and 0 < h <= 16384):
         raise ValueError("Invalid canvas dimensions")
     if not spec.get("layers"):
         raise ValueError("At least one layer required")
-    out = Path(out).resolve()
-    if out.exists() and any(out.iterdir()):
-        raise ValueError("Use a new or empty output directory")
-    prepared, report, ids = [], [], set()
+    ids = set()
     for index, layer in enumerate(spec["layers"]):
-        if layer["id"] in ids:
+        if layer["id"] in ids or layer["id"] == "__selection_box__":
             raise ValueError("Duplicate layer id")
         ids.add(layer["id"])
         opacity = float(layer.get("opacity", 1))
@@ -96,12 +90,14 @@ def build(manifest_path, out, base_dir=None, prototype=False):
             src = (asset_root / layer["src"]).resolve()
             with Image.open(src) as original:
                 im = original.convert("RGBA")
-            if im.size != (w, h):
+            if list(im.size) != layer.get("source_size", [w, h]):
                 raise ValueError(f"{src.name}: {im.size} != {(w, h)}; no silent resizing")
+            if validate_only and not layer.get("require_alpha"):
+                continue
             alpha = im.getchannel("A")
             hist = alpha.histogram()
             low, high = alpha.getextrema()
-            pixel_count = w * h
+            pixel_count = im.width * im.height
             item.update(
                 alpha_min=low,
                 alpha_max=high,
@@ -111,11 +107,15 @@ def build(manifest_path, out, base_dir=None, prototype=False):
             )
             if layer.get("require_alpha") and (low == 255 or high == 0):
                 raise ValueError(f"{layer['id']}: expected nonempty subject with transparent pixels")
+            if validate_only:
+                continue
             raster = Image.new("RGBA", (w, h))
             composite_scaled_image(raster, im, x, y, scale)
             asset = png(im)
             font_file = None
         elif layer["type"] in ("rect", "ellipse", "line"):
+            if validate_only:
+                continue
             raster = Image.new("RGBA", (w, h))
             draw = ImageDraw.Draw(raster)
             fill = layer.get("fill", "#ffffff")
@@ -136,11 +136,47 @@ def build(manifest_path, out, base_dir=None, prototype=False):
                 raise ValueError("Use one text layer per line")
             font_file = (asset_root / layer["font_path"]).resolve()
             font = ImageFont.truetype(str(font_file), max(1, round(int(layer["font_size"]) * scale)))
+            if validate_only:
+                continue
             raster = Image.new("RGBA", (w, h))
             ImageDraw.Draw(raster).text((x, y), layer["text"], font=font, fill=layer.get("fill", "#111111"), anchor="ls", stroke_width=round(int(layer.get("stroke_width",0)) * scale), stroke_fill=layer.get("stroke"))
             asset = None
         else:
             raise ValueError("Unsupported layer type")
+        yield layer, raster, asset, font_file, item
+
+
+def write_launchers(out):
+    shutil.copyfile(Path(__file__).with_name("preview_server.py"), out / "preview_server.py")
+    (out / "open-preview.cmd").write_text(
+        '@echo off\npython -B "%~dp0preview_server.py"\nif errorlevel 1 pause\n',
+        encoding="ascii",
+    )
+    launcher = out / "open-preview.command"
+    with launcher.open("w", encoding="utf-8", newline="\n") as script:
+        script.write(
+            '#!/bin/sh\n'
+            'set -eu\n'
+            'SCRIPT_DIR="$(CDPATH= cd -- "$(dirname "$0")" >/dev/null && pwd)" || exit 1\n'
+            'exec python3 -B "$SCRIPT_DIR/preview_server.py"\n'
+        )
+    if os.name == "posix":
+        launcher.chmod(0o755)
+
+
+def build(manifest_path, out, base_dir=None, prototype=False):
+    manifest_path = Path(manifest_path).resolve()
+    asset_root = Path(base_dir).resolve() if base_dir else manifest_path.parent
+    spec = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    if "pages" in spec:
+        from shared_project import build_project
+        return build_project(spec, asset_root, Path(out).resolve(), prototype)
+    w, h = spec["width"], spec["height"]
+    out = Path(out).resolve()
+    if out.exists() and any(out.iterdir()):
+        raise ValueError("Use a new or empty output directory")
+    prepared, report = [], []
+    for layer, raster, asset, font_file, item in prepare(spec, asset_root):
         prepared.append((layer, raster, asset, font_file))
         report.append(item)
 
@@ -153,7 +189,7 @@ def build(manifest_path, out, base_dir=None, prototype=False):
     stackroot = ET.Element("image", {"w": str(w), "h": str(h), "name": spec.get("title", "Layered design"), "version": "0.0.3"})
     stack = ET.SubElement(stackroot, "stack")
     ora_layers = []
-    fonts = {}
+    fonts, images = {}, {}
     for index, (layer, raster, asset, font_file) in enumerate(prepared):
         opacity = float(layer.get("opacity", 1))
         visible = layer.get("visible", True)
@@ -163,10 +199,14 @@ def build(manifest_path, out, base_dir=None, prototype=False):
         group = ET.SubElement(svg, "g", {"id": layer["id"], "opacity": str(opacity), "transform": tf, "visibility": "visible" if visible else "hidden"})
         ET.SubElement(group, "title").text = layer["name"]
         if asset is not None:
-            asset_name = f"assets/{index:02d}.png"
-            (out / asset_name).write_bytes(asset)
+            key = hashlib.sha256(asset).digest()
+            if key not in images:
+                images[key] = f"assets/{index:02d}.png"
+                (out / images[key]).write_bytes(asset)
+            asset_name = images[key]
             export_spec["layers"][index]["src"] = asset_name
-            ET.SubElement(group, "image", {"width": str(w), "height": str(h), "href": "data:image/png;base64," + base64.b64encode(asset).decode()})
+            iw, ih = layer.get("source_size", (w, h))
+            ET.SubElement(group, "image", {"width": str(iw), "height": str(ih), "href": "data:image/png;base64," + base64.b64encode(asset).decode()})
         elif layer["type"] == "text":
             if font_file not in fonts:
                 fonts[font_file] = f"assets/font-{len(fonts):02d}{font_file.suffix}"
@@ -232,21 +272,7 @@ def build(manifest_path, out, base_dir=None, prototype=False):
     middle, end = tail.split("__MANIFEST_JSON__")
     template = head + svg_text + middle + payload + end.replace("__PROTOTYPE_EXPORT__", exporter)
     (out / "preview.html").write_text(template, encoding="utf-8")
-    shutil.copyfile(Path(__file__).with_name("preview_server.py"), out / "preview_server.py")
-    (out / "open-preview.cmd").write_text(
-        '@echo off\npython -B "%~dp0preview_server.py"\nif errorlevel 1 pause\n',
-        encoding="ascii",
-    )
-    launcher = out / "open-preview.command"
-    with launcher.open("w", encoding="utf-8", newline="\n") as script:
-        script.write(
-            '#!/bin/sh\n'
-            'set -eu\n'
-            'SCRIPT_DIR="$(CDPATH= cd -- "$(dirname "$0")" >/dev/null && pwd)" || exit 1\n'
-            'exec python3 -B "$SCRIPT_DIR/preview_server.py"\n'
-        )
-    if os.name == "posix":
-        launcher.chmod(0o755)
+    write_launchers(out)
     result = {"output": str(out), "layers": len(prepared), "canvas": [w, h]}
     if prototype:
         result["prototype"] = write_package(out, export_spec)

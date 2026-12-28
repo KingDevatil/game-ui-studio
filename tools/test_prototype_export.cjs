@@ -7,7 +7,8 @@ const [mode,source,output]=process.argv.slice(2);
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH||undefined});
  try{
-  const page=await browser.newPage();
+  // Fix the viewport before navigation to avoid capturing a partially resized frame.
+  const page=await browser.newPage(mode==='prototype'?{viewport:{width:160,height:120}}:{});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(pathToFileURL(path.resolve(source)).href);
@@ -22,7 +23,10 @@ const [mode,source,output]=process.argv.slice(2);
    await page.click('#prototypeExport');
    await (await download).saveAs(output);
   }else{
-   await page.setViewportSize({width:160,height:120});
+   await page.evaluate(async()=>{
+    await document.querySelector('img').decode();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   });
    await page.screenshot({path:output});
    await page.mouse.click(35,25);
    assert.equal(await page.title(),'ready');
