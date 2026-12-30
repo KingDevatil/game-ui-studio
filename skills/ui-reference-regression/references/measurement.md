@@ -7,6 +7,8 @@ python -X utf8 scripts/ref_compare.py grid --img ref.png --out grid.png --step 5
 python -X utf8 scripts/ref_compare.py compare --ref ref.png --shot shot.png --spec spec.json --out run01
 ```
 
+同一文件不能同时作为参考图和实测图。不同路径但文件内容完全一致时，检查报告中的 `evidence_warning`。自动分数只衡量画面，复核时须确认独立渲染的配置、版本和导出记录。缺证据记 UNVERIFIED，不得凭相同像素判通过。
+
 网格支持 `--crop 100,50,400,300 --zoom 2`。规格始终使用原始参考图像素，左上角为原点。比较使用未叠网格的图片。无规格时仅生成全图对照，结论为 NO-SPEC。
 
 ## 回贴制作包、透明度与动态区域
@@ -57,7 +59,7 @@ python /path/to/ref_compare.py compare --ref layout/preview.png --project-state 
 
 ## 默认初判
 
-`tolerance` 只接受以下键与 `search`（默认 60 像素）。旧示例的 pos、scale、score、deltaE 需改为相应的新键，未知阈值会报错。
+`tolerance` 只接受以下键与 `search`（默认 60 像素）。未知阈值键会报错。
 
 | 检查 | PASS 范围 | WARN 边界 |
 |---|---|---|

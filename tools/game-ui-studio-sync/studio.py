@@ -230,9 +230,15 @@ def compose(host, before, core):
         if old:
             require(data['version'] == old, '原插件两份清单的版本不一致')
         data['name'] = APP
-        if host == 'antigravity' and (not old or version(old) < version(base)):
-            for field in ('description', 'suggestedPrompts'):
-                data[field] = default[field]
+        if old and version(old) < version(base):
+            data['description'] = default['description']
+            if host == 'antigravity':
+                data['suggestedPrompts'] = default['suggestedPrompts']
+            else:
+                # Refresh the bundled prompts without replacing local icons or other settings.
+                interface = data if path == COMPAT else data['extensions']['com.openai']
+                template = default if path == COMPAT else default['extensions']['com.openai']
+                interface['interface']['defaultPrompt'] = template['interface']['defaultPrompt']
         data['version'] = old or base
         out[path] = encode(data)
     new = base

@@ -16,9 +16,12 @@ class Page(HTMLParser):
         self.urls = []
         self.styles = []
         self.style = False
+        self.gradients = set()
 
     def handle_starttag(self, tag, attrs):
         self.style = tag == "style"
+        if tag in ("lineargradient", "radialgradient"):
+            self.gradients.add(tag)
         attrs = dict(attrs)
         if attrs.get("id"):
             self.ids[attrs["id"]] += 1
@@ -86,7 +89,7 @@ def main():
     if not root.is_dir():
         parser.error("Expected a directory")
     for file in sorted(root.rglob("*")):
-        if file.suffix.lower() not in (".html", ".htm", ".css") or not file.is_file():
+        if file.suffix.lower() not in (".html", ".htm", ".css", ".svg") or not file.is_file():
             continue
         name = file.relative_to(root).as_posix()
         if not file.resolve().is_relative_to(root):
@@ -98,12 +101,19 @@ def main():
             if file.suffix.lower() == ".css":
                 page.styles.append(text)
             else:
-                pages += 1
+                pages += int(file.suffix.lower() != ".svg")
                 page.feed(text)
                 page.close()
                 issues.extend([name, "duplicate-id", k] for k, n in page.ids.items() if n > 1)
             for style in page.styles:
                 page.urls.extend(css_urls(style))
+                css = re.sub(r"/\*.*?\*/", "", style, flags=re.S)
+                page.gradients.update(re.findall(r"\b(?:repeating-)?(?:linear|radial|conic)-gradient\s*(?=\()", css.lower()))
+            for gradient in sorted(page.gradients):
+                review.append([name, "gradient", gradient.strip()])
+            # Never include inline image payloads in the report.
+            if any(url.lstrip().lower().startswith("data:image/") for url in page.urls):
+                review.append([name, "inline-image", "verify generated source"])
             for url in page.urls:
                 reason = classify(root, file, url)
                 if reason:

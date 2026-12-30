@@ -103,7 +103,7 @@ def main():
     canvas = Image.new("RGB", (canvas_w, row_h * len(rows) + header_h), canvas_bg)
     dr = ImageDraw.Draw(canvas)
     dr.text((x_ref, 10), "参考图裁切", font=font, fill=text_color)
-    dr.text((x_new, 10), "生成/提取素材", font=font, fill=text_color)
+    dr.text((x_new, 10), "生成素材", font=font, fill=text_color)
 
     for i, (name, ref_im, new_im) in enumerate(rows):
         y = header_h + i * row_h

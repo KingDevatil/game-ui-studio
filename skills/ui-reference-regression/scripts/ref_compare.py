@@ -387,6 +387,14 @@ def conflicts(elements, matches):
 
 
 def cmd_compare(a):
+    reference, actual = Path(a.ref), Path(a.shot)
+    if reference.samefile(actual):
+        raise ValueError("参考图和实测图不能是同一文件，请提供独立渲染的实测图")
+    # Equal bytes can also come from a deterministic independent render.
+    identical = (reference.stat().st_size == actual.stat().st_size and
+                 hashlib.sha256(reference.read_bytes()).digest() == hashlib.sha256(actual.read_bytes()).digest())
+    evidence_warning = ("两图文件内容完全相同。须核验独立渲染证据，缺证据时最终结论为 UNVERIFIED。"
+                        if identical else None)
     os.makedirs(a.out, exist_ok=True)
     ref, coverage = flatten(Image.open(a.ref), a.background)
     shot = Image.open(a.shot)
@@ -631,13 +639,14 @@ def cmd_compare(a):
                "WARN" if counts["WARN"] or counts["UNVERIFIED"] else "PASS")
     mode = "adaptive" if a.adaptive else "absolute"
     fit = dict(scale=round(g, 4), tx=round(tx, 1), ty=round(ty, 1))
-    report = dict(revision=a.revision, ref=a.ref, shot=a.shot, mode=mode, fit=a.fit, shot_crop=a.shot_crop,
+    report = dict(evidence_warning=evidence_warning, revision=a.revision, ref=a.ref, shot=a.shot, mode=mode, fit=a.fit, shot_crop=a.shot_crop,
                   background=a.background, excluded_pixels=excluded, exclude_boxes=spec.get("exclude_boxes", []),
                   global_fit=fit, dx_align=best_dx, align_err=best_err, issues=issues,
                   tolerance=tol, required_pending=pending, overall=overall, counts=counts, elements=results)
     (out/"report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False),
                                    encoding="utf-8")
     lines = ["# 参考图定量初检", "",
+             *([f"> **证据警告** {evidence_warning}", ""] if evidence_warning else []),
              f"- **{overall}** 全屏待核实 {len(issues)} 项，必验待核实 {pending} 项，元素统计 " + " / ".join(f"{k}={v}" for k,v in counts.items()),
              f"- 模式 {mode}，预处理 {a.fit}，参考 {ref.size}，截图裁切后 {shot.size}，对齐 dx={best_dx}",
              f"- 基准版本 {a.revision or '未关联制作包'}，参考 {a.ref}",

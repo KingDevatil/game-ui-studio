@@ -42,7 +42,7 @@ h1{font-size:20px;font-weight:600;margin:0}
     <input id="jsonFile" type="file" accept=".json,application/json" hidden>
   </div>
 </header>
-<main><section class="workspace" id="workspace"><div class="canvas bg-checker" id="canvas">__DESIGN_SVG__</div><div class="zoombar" role="group" aria-label="画布缩放"><span id="zoomLabel">100%</span><button type="button" id="zoomFit" title="适应窗口">适应</button><button type="button" id="zoom100" title="按原始像素 100% 显示">100%</button></div></section><aside class="panel"><h2>LAYERS / 从上到下</h2><div class="bgbar" role="group" aria-label="画布背景"><button type="button" data-bg="checker" class="active">棋盘底</button><button type="button" data-bg="dark">黑底</button><button type="button" data-bg="light">白底</button></div><input id="filter" type="text" aria-label="搜索图层" placeholder="搜索图层名称"><div id="layers"></div><p class="note" id="projectSaveHint" hidden>当前是独立预览。请双击项目目录中的 open-preview.cmd，或运行 python preview_server.py，启用保存到当前配置。</p><details class="note preview-help"><summary>预览操作说明</summary><p>未选中控件时，画布滚轮缩放整张画布（支持触控板捏合）；选中控件后，滚轮缩放当前控件并写入其 scale 参数。空白处/中键/空格+左键拖动平移，双击空白处复位。拖动素材定位，方向键微调 1 px，Shift+方向键微调 10 px，Ctrl+Z 撤销。重叠时点「指定拖动」可从画布任意处拖动该层，Esc 取消选择。黑白底切换仅作辅助检查，不替代独立素材核验。<br>通过 open-preview.cmd（Windows）或 python preview_server.py 打开时，保存与还原会直接写入导出目录中的 manifest.json。直接打开 HTML 时，可另存布局参数。「导出原型制作包」将当前布局、预览、配套素材和交接记录一并下载为 ZIP，无需先保存。保存配置不会刷新旧合成图。「下载当前图片」导出当前透明 PNG（不含选中框）；SVG 保存当前视觉结果；参数 JSON（含各层 scale 缩放参数）可「上传布局参数」恢复当前页面布局，或放回导出目录/配 --base-dir 重新封装以更新 PNG 和 ORA。</p></details><p class="note" id="notes"></p></aside></main>
+<main><section class="workspace" id="workspace"><div class="canvas bg-checker" id="canvas">__DESIGN_SVG__</div><div class="zoombar" role="group" aria-label="画布缩放"><span id="zoomLabel">100%</span><button type="button" id="zoomFit" title="适应窗口">适应</button><button type="button" id="zoom100" title="按原始像素 100% 显示">100%</button></div></section><aside class="panel"><h2>LAYERS / 从上到下</h2><div class="bgbar" role="group" aria-label="画布背景"><button type="button" data-bg="checker" class="active">棋盘底</button><button type="button" data-bg="dark">黑底</button><button type="button" data-bg="light">白底</button></div><input id="filter" type="text" aria-label="搜索图层" placeholder="搜索图层名称"><div id="layers"></div><p class="note" id="projectSaveHint" hidden>当前是独立预览。请双击项目目录中的 open-preview.cmd（Windows）或 open-preview.command（macOS），或运行 python preview_server.py，启用保存到当前配置。</p><details class="note preview-help"><summary>预览操作说明</summary><p>未选中控件时，画布滚轮缩放整张画布（支持触控板捏合）；选中控件后，滚轮缩放当前控件并写入其 scale 参数。空白处/中键/空格+左键拖动平移，双击空白处复位。拖动素材定位，方向键微调 1 px，Shift+方向键微调 10 px，Ctrl+Z 撤销。重叠时点「指定拖动」可从画布任意处拖动该层，Esc 取消选择。黑白底切换仅作辅助检查，不替代独立素材核验。<br>通过 open-preview.cmd（Windows）、open-preview.command（macOS）或 python preview_server.py 打开时，保存与还原会直接写入导出目录中的 manifest.json。直接打开 HTML 时，可另存布局参数。「导出原型制作包」将当前布局、预览、配套素材和交接记录一并下载为 ZIP，无需先保存。保存配置不会刷新旧合成图。「下载当前图片」导出当前透明 PNG（不含选中框）；SVG 保存当前视觉结果；参数 JSON（含各层 scale 缩放参数）可「上传布局参数」恢复当前页面布局，或放回导出目录/配 --base-dir 重新封装以更新 PNG 和 ORA。</p></details><p class="note" id="notes"></p></aside></main>
 <div class="layout-toast" id="layoutStatus" role="status"></div>
 <script>
 const linkedProject=/*PROJECT_CONFIG*/null;
@@ -565,7 +565,7 @@ openDirectoryBtn.onclick=async()=>{
 
 async function writeCurrentFile(layout,restoring=false){
  if(!linkedProject){
-  showLayoutStatus('请用项目目录中的 open-preview.cmd 打开预览，再保存到当前配置');
+  showLayoutStatus('请用项目目录中的 open-preview.cmd（Windows）或 open-preview.command（macOS） 打开预览，再保存到当前配置');
   return;
  }
  const content=layoutJson(layout);

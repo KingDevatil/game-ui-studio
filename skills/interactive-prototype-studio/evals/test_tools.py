@@ -56,6 +56,16 @@ class Tools(unittest.TestCase):
         self.assertEqual({x[1] for x in report['issues']}, {'duplicate-id','outside-package','missing'})
         self.assertEqual(report['review'][0][1], 'external')
 
+    def test_asset_review(self):
+        self.put('index.html', '<img src="data:image/png;base64,ABC"><svg><linearGradient/></svg>'
+                 '<div style="background:conic-gradient(red,blue)"></div>')
+        self.put('art.svg', '<svg><radialGradient id="light"/></svg>')
+        self.put('ui.css', '/* radial-gradient(red,blue) */ div{background:linear-gradient(red,blue)}')
+        report = json.loads(self.invoke('check_delivery.py', self.root, code=3))
+        self.assertEqual(report['pages'], 1)
+        self.assertEqual(sorted(row[1] for row in report['review']), ['gradient'] * 4 + ['inline-image'])
+        self.assertNotIn('ABC', str(report))
+
     def test_css_import(self):
         self.put('index.html', '<link rel="stylesheet" href="a.css">')
         self.put('a.css', """@import url("b.css"); @import url(c.css);

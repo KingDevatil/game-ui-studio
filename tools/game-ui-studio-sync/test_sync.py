@@ -61,6 +61,24 @@ class Local(unittest.TestCase):
             else:
                 sync.sync(self.root,self.work,Path(tmp),self.source,hosts,dry,keep=keep,all_skills=all_skills)
 
+    def test_upgrade_codex_prompts(self):
+        for path in (studio.MANIFEST, studio.COMPAT):
+            source = self.legacy / path
+            data = studio.read_json(source.read_bytes())
+            data['description'] = 'old'
+            owner = data if path == studio.COMPAT else data['extensions']['com.openai']
+            owner['interface'].update(defaultPrompt=['old'], displayName='local')
+            source.write_bytes(studio.encode(data))
+        self.apply(hosts=('codex',))
+        for path in (studio.MANIFEST, studio.COMPAT):
+            data = studio.read_json((self.codex / path).read_bytes())
+            default = studio.read_json((studio.ROOT / 'templates' / 'codex' / path).read_bytes())
+            self.assertEqual(data['description'], default['description'])
+            owner = data if path == studio.COMPAT else data['extensions']['com.openai']
+            expected = default if path == studio.COMPAT else default['extensions']['com.openai']
+            self.assertEqual(owner['interface']['defaultPrompt'], expected['interface']['defaultPrompt'])
+            self.assertEqual(owner['interface']['displayName'], 'local')
+
     def test_independent_skills_and_restore(self):
         dest = self.root / sync.SKILL_ROOT
         dest.mkdir(parents=True)

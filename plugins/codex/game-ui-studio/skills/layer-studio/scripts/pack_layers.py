@@ -139,7 +139,7 @@ def prepare(spec, asset_root, validate_only=False):
             if validate_only:
                 continue
             raster = Image.new("RGBA", (w, h))
-            ImageDraw.Draw(raster).text((x, y), layer["text"], font=font, fill=layer.get("fill", "#111111"), anchor="ls", stroke_width=round(int(layer.get("stroke_width",0)) * scale), stroke_fill=layer.get("stroke"))
+            ImageDraw.Draw(raster).text((x, y), layer["text"], font=font, fill=layer.get("fill", "#111111"), anchor="ls", stroke_width=round(int(layer.get("stroke_width", 1)) * scale) if layer.get("stroke") else 0, stroke_fill=layer.get("stroke"))
             asset = None
         else:
             raise ValueError("Unsupported layer type")
@@ -210,7 +210,7 @@ def build(manifest_path, out, base_dir=None, prototype=False):
         elif layer["type"] == "text":
             if font_file not in fonts:
                 fonts[font_file] = f"assets/font-{len(fonts):02d}{font_file.suffix}"
-                shutil.copy2(font_file, out / fonts[font_file])
+                shutil.copyfile(font_file, out / fonts[font_file])
             font_name = fonts[font_file]
             export_spec["layers"][index]["font_path"] = font_name
             node = ET.SubElement(group, "text", {"x": "0", "y": "0", "font-size": str(layer["font_size"]), "font-family": layer.get("font_family", "sans-serif"), "fill": layer.get("fill", "#111111"), "xml:space": "preserve"})

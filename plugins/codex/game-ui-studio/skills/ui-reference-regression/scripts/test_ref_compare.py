@@ -42,6 +42,15 @@ class Regression(unittest.TestCase):
         self.assertEqual(code, {"PASS":0, "WARN":0, "FAIL":2, "UNVERIFIED":3, "NO-SPEC":3}[data["overall"]])
         return data
 
+    def test_self_comparison(self):
+        ref = self.p/"r.png"
+        Image.fromarray(self.ref).save(ref)
+        with self.assertRaisesRegex(ValueError, "同一文件"):
+            rc.cmd_compare(rc.argparse.Namespace(ref=ref, shot=ref))
+        self.assertIn("独立渲染", self.compare(self.ref)["evidence_warning"])
+        self.assertIn("证据警告", (self.p/"report.md").read_text(encoding="utf-8"))
+        self.assertIsNone(self.compare(np.roll(self.ref, 1, axis=1))["evidence_warning"])
+
     def test_baseline_gate(self):
         ref = self.p/"preview.png"
         manifest = self.p/"manifest.json"

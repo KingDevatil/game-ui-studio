@@ -81,7 +81,7 @@ class SharedProject(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"版本不匹配"):
             validate(old)
 
-    def test_shared_font(self):
+    def system_font(self):
         for family in ("Arial.ttf", "DejaVuSans.ttf", "arial.ttf"):
             try:
                 font = Path(ImageFont.truetype(family, 12).path)
@@ -90,6 +90,27 @@ class SharedProject(unittest.TestCase):
                 continue
         else:
             self.skipTest("no system TTF")
+        return font
+
+    def test_text_stroke_default(self):
+        font = self.system_font()
+        label = dict(id="label", type="text", name="label", x=10, y=40,
+                     font_path=str(font), font_size=24, text="Test", stroke="#ff0000")
+        def render(name, **changes):
+            path = self.root / (name + ".json")
+            path.write_text(json.dumps(dict(width=120, height=60, layers=[dict(label, **changes)])))
+            out = self.root / name
+            build(path, out)
+            with Image.open(out / "composite.png") as image:
+                return image.tobytes()
+        default = render("default")
+        self.assertEqual(default, render("one", stroke_width=1))
+        disabled = render("zero", stroke_width=0)
+        self.assertNotEqual(default, disabled)
+        self.assertEqual(disabled, render("plain", stroke=None, stroke_width=1))
+
+    def test_shared_font(self):
+        font = self.system_font()
         for page in ("bag", "shop"):
             path = self.root/(page+".json")
             layout = json.loads(path.read_text())

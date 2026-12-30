@@ -1,5 +1,7 @@
 # Antigravity
 
+所有请求和委派均须注明参考图仅作引导，目标素材须独立生成。不得直接裁取或仅移除参考图背景，去底、分割和紧裁只用于生成素材。回贴执行主流程的 UI Reference Regression 验收。
+
 主会话负责看图（用 `read_file`，必要时传 `ImageOptions: { MediaResolution: "high" }`）、规划、验收与脚本打包。产物写入当前工作区内的独立任务目录（不要写入 `tmp`、`.gemini` 或桌面）。考虑 Google 生图频率限制，默认委派 Codex。用户明确指定 Google 或直接 CLI 时走对应分支。单次请求只选一个通道，记录请求标识和结果文件。
 
 ## 选择通道
@@ -23,8 +25,8 @@
    - 参考本地图片时在 `image_gen` 中使用 `referenced_image_paths`（严禁与 `num_last_images_to_include` 同时传入）；不要假设支持 `mask`、`seed`、`输出路径` 或 `PSD` 参数；
    - 透明前景/素材表必须设置 `transparent_background: true` 并要求真实 alpha（包括孔洞与有效软边，禁止假棋盘格或纯白底）；
    - 将每次生成的原始 PNG 按约定文件名保存到 `cwd`、完整提示词归档到 `cwd/prompts/`，并在返回前用本地 Python/Pillow 实测输出图片的实际宽高与 alpha extrema 范围。
-4. **并行批提与修订续聊**：
-   - 多项独立生图/提取可并行启动：各 worker 传 `async: true`（可配 `notifyOnComplete: false`），再调用一次 `external_wait_workers({ members: [{ sessionId, runId }], until: "all", waitMs: 0 })` 合并为单个 `batchId` 等待。
+4. **并行生成与修订续聊**：
+   - 多项独立生图可并行启动：各 worker 传 `async: true`（可配 `notifyOnComplete: false`），再调用一次 `external_wait_workers({ members: [{ sessionId, runId }], until: "all", waitMs: 0 })` 合并为单个 `batchId` 等待。
    - 质量修订（每元素默认最多 2 轮）优先传同一 `sessionId` 延续上下文：`external_worker_run({ sessionId, prompt, cwd })`（必须同时带 `prompt` 与绝对 `cwd`）；仅取结果调用 `external_worker_run({ sessionId, waitOnly: true })` 时则**必须省略 `prompt` 与 `cwd`**。
 5. **严格遵守异步唤醒规则**：
    - 若返回 `stillRunning: true` 且 `wakeArmed: true`，**立即结束当前轮次**等待 `<SYSTEM_MESSAGE>` 唤醒，唤醒后再调用 `external_worker_run({ sessionId, waitOnly: true })` 或 `external_wait_workers({ batchId })` 收集结果；

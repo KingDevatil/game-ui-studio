@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "game-ui-studio",
-  "version": "1.1.4",
-  "description": "在 Codex 中制作游戏 UI 效果图、拆分可复用素材、搭建可运行原型并对照参考图验收。",
+  "version": "1.1.5",
+  "description": "在 Codex 中制作游戏 UI 效果图，参考效果图独立生成透明素材，搭建可运行原型并对照参考图验收。",
   "keywords": [
     "game-ui",
     "image-generation",
@@ -21,7 +21,7 @@
         "logo": "./assets/icon.svg",
         "composerIcon": "./assets/icon.svg",
         "defaultPrompt": [
-          "根据我提供的设计案生成游戏 UI 效果图，并整理可复用的透明素材。",
+          "根据设计案制作一张游戏 UI 效果图，再以效果图为参考独立生成透明素材。",
           "根据我提供的设计案和素材制作可点击原型，并用浏览器验证关键交互。",
           "对照我指定的参考图严格验收原型当前页面，输出叠图和差异报告。"
         ]
