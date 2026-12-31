@@ -33,7 +33,7 @@
   - align=fit：保持宽高比内接 box（默认，图标/皮肤居中）；另选 target_box 代替槽位：拉伸填满 box（仅确认比例等价或槽位即目标比例时）；exact：按测得像素尺寸不缩放。
 - 图标/道具默认 center+fit；立绘/挂件常用 bottom-center；规整纯色文字可按 text 基线对齐，艺术字和渐变文字生成后回贴。
 - split_assets 的 target_box 为 fill/stretch 语义（记录 resampled=true）；锚点回贴用 split_assets.py --slots，格式以 ../../references/slot-placement.md 为准。
-- 每层记录 anchor、align、resampled_to 与目标 box；manifest notes 标注"测量→grounded 新绘（风格级）"+锚点/对齐/重采样，记录生成来源。
+- 每层记录 anchor、align、resampled_to 与目标 box；配套工作记录中标注"测量→grounded 新绘（风格级）"+锚点/对齐/重采样，记录生成来源。
 - 验证：composite 对照基图核对锚点对齐（图标居中槽位、底框孔位对齐、按钮皮肤与文字基线居中），错锚即修订。
 
 ## 生成结果与回贴验收

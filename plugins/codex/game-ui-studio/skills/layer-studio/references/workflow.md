@@ -6,9 +6,11 @@
 
 主体：`Generate a new independent [subject] using the reference for style, scale and position only. Render contact shadows with partial alpha on a transparent RGBA canvas. Do not cut out or copy the source.`
 
-透明失败时针对该输出明确修订；尺寸不一致时不要悄悄拉伸。只有确认比例和构图等价后才能显式重采样，且在 notes 记录。
+透明失败时针对该输出明确修订；尺寸不一致时不要悄悄拉伸。只有确认比例和构图等价后才能显式重采样，并在配套工作记录中注明。
 
 ## manifest.json
+
+默认省略 `notes`，仅保留用户提供或指定的项目备注。逐层来源、生成过程、偏差和验收结论写入配套工作记录，不注入图层列表或预览模板。已有备注在「说明」弹窗内查看。
 
 规整纯色文字可用一层均匀的纯色描边提高可读性。渐变填充、渐变描边、发光、立体字等效果必须生图。在 text 层设置 `stroke` 指定描边颜色。`stroke_width` 为向外扩展的像素宽度，默认为 1，设为 0 关闭描边。未指定颜色时不描边。
 
@@ -19,7 +21,6 @@
   "width": 1024,
   "height": 1024,
   "title": "产品海报",
-  "notes": ["background: 生成返回 gen/plate.png", "subject: 生成返回 gen/subject.png，紧裁透明边距后回贴", "title: 规整纯色文字"],
   "layers": [
     {"id": "background", "name": "背景", "type": "image", "src": "background.png", "x": 0, "y": 0, "opacity": 1},
     {"id": "subject", "name": "主体与阴影", "type": "image", "src": "subject.png", "x": 0, "y": 0, "opacity": 1, "require_alpha": true},

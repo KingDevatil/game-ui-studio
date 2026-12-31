@@ -17,6 +17,19 @@ from pack_layers import build
 
 
 class Handoff(unittest.TestCase):
+    def test_long_notes_keep_layer_list_usable(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            layers = [dict(id=f"layer{i}", name=f"图层 {i}", type="rect",
+                           width=16, height=12, fill="#123456") for i in range(194)]
+            spec = dict(width=160, height=120, layers=layers,
+                        notes=["旧版逐层记录" * 50] * 194 + ["项目备注末尾"])
+            source = base / "manifest.json"
+            source.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+            build(source, base / "preview")
+            subprocess.run(["node", ROOT / "tools/test_prototype_export.cjs",
+                            "notes", base / "preview/preview.html"], check=True, timeout=45)
+
     def test_unsaved_export(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)

@@ -12,7 +12,32 @@ const [mode,source,output]=process.argv.slice(2);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(pathToFileURL(path.resolve(source)).href);
-  if(mode==='export'){
+  if(mode==='notes'){
+   const layers=page.locator('#layers');
+   const help=page.locator('#previewHelp');
+   assert.equal(await layers.locator('.layer').count(),194);
+   for(const [width,height] of [[1280,640],[900,540],[390,780]]){
+    await page.setViewportSize({width,height});
+    const listHeight=()=>layers.evaluate(el=>el.clientHeight);
+    const before=await listHeight();
+    assert.ok(before>=height*.45, 'list height '+before+' at '+width+'x'+height);
+    assert.equal(await help.isVisible(),false);
+    await layers.evaluate(el=>{el.scrollTop=300});
+    await page.click('#showHelp');
+    assert.ok(await help.isVisible());
+    assert.equal(await listHeight(),before);
+    const body=help.locator('.help-body');
+    assert.ok(await body.evaluate(el=>el.scrollHeight>el.clientHeight && el.scrollWidth<=el.clientWidth));
+    assert.ok((await help.locator('#notes').textContent()).endsWith('项目备注末尾'));
+    await body.evaluate(el=>{el.scrollTop=el.scrollHeight});
+    await page.keyboard.press('Escape');
+    assert.equal(await help.isVisible(),false);
+    assert.equal(await layers.evaluate(el=>el.scrollTop),300);
+    assert.equal(await listHeight(),before);
+   }
+   await page.fill('#filter','图层 193');
+   assert.equal(await layers.locator('.layer').count(),1);
+  }else if(mode==='export'){
    await page.evaluate(()=>{
     const layer=spec.layers[0];
     Object.assign(layer,{x:11,y:-4,scale:1.5,opacity:.5});
